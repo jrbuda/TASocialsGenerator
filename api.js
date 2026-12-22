@@ -1,9 +1,12 @@
 const ORIGIN = "https://thearchiveslol.com";
 const TTL = 5 * 60 * 1000;
+const FIRST_SEASON = 2026; // Earlier years have no season config.
 const cache = new Map();
 
+// The API docs say each run of punctuation or spaces becomes one "_", but the
+// files are named per character: "BLIGHT: Ascendant" is BLIGHT__Ascendant.png.
 export function logoUrl(name) {
-  return `${ORIGIN}/icons/${name.replace(/[^a-z0-9]+/gi, "_")}.png`;
+  return `${ORIGIN}/icons/${name.replace(/[^a-z0-9]/gi, "_")}.png`;
 }
 
 export function proxyUrl(path) {
@@ -39,20 +42,25 @@ export async function getMatches(tournamentId, refresh = false) {
   }
 }
 
-export function currentDivisions(config, tournaments) {
+// One season's choices that have registered tournaments: the regular splits,
+// newest first, then each draft event so a draft is never the default over them.
+export function seasonSplits(config, tournaments) {
   const ids = new Set(tournaments.map(tournament => String(tournament.tournament_id)));
-  // Season statuses can remain active after a split ends. Use the latest configured
-  // regular split containing registered tournaments, including recently ended splits.
-  for (const split of ["autumn", "summer", "spring", "winter"]) {
-    const divisions = (config.splits?.[split] || []).filter(d => ids.has(String(d.tournament_id)));
-    if (divisions.length) return divisions.map(d => ({
-      id: d.tournament_id,
-      division: d.division_label.replace(/\s+division$/i, ""),
-      split: `${split === "autumn" ? "Fall" : split[0].toUpperCase() + split.slice(1)} Split`,
-      year: d.year ?? config.year
-    }));
-  }
-  return [];
+  // Season statuses can remain active after a split ends, so they are ignored.
+  const registered = split => (config.splits?.[split] || []).filter(d => ids.has(String(d.tournament_id)));
+  const entry = (d, division, split) => ({ id: d.tournament_id, division, split, year: d.year ?? config.year });
+  const regular = ["autumn", "summer", "spring", "winter"].flatMap(split => {
+    const name = `${split === "autumn" ? "Fall" : split[0].toUpperCase() + split.slice(1)} Split`;
+    const divisions = registered(split).map(d => entry(d, d.division_label.replace(/\s+division$/i, ""), name));
+    return divisions.length ? [{ key: split, label: name, divisions }] : [];
+  });
+  // A draft event is labelled by its month, e.g. "October Draft". Its graphics
+  // read "Draft" for the split and the month for the division.
+  const drafts = registered("draft").sort((a, b) => b.tournament_id - a.tournament_id).map(d => {
+    const month = d.division_label.replace(/\s+draft$/i, "");
+    return { key: `draft-${d.tournament_id}`, label: `Draft (${month})`, divisions: [entry(d, month, "Draft")] };
+  });
+  return [...regular, ...drafts];
 }
 
 export function seriesDate(series) {
@@ -81,12 +89,23 @@ export function seriesOptions(series, { completed, search = "", division = "", s
     .sort((a, b) => completed ? seriesDate(b) - seriesDate(a) : seriesDate(a) - seriesDate(b));
 }
 
-export async function loadSeries(refresh = false) {
-  const year = new Date().getFullYear();
-  const [tournaments, config] = await Promise.all([
-    request("/api/tournaments", refresh), request(`/api/seasons/config?year=${year}`, refresh)
+export async function loadSeries(refresh = false, wantedYear = "", wantedSplit = "") {
+  const current = new Date().getFullYear();
+  const calendar = Array.from({ length: current - FIRST_SEASON + 1 }, (_, index) => current - index);
+  const [tournaments, ...configs] = await Promise.all([
+    request("/api/tournaments", refresh),
+    ...calendar.map(value => {
+      const config = request(`/api/seasons/config?year=${value}`, refresh);
+      return value === current ? config : config.catch(() => ({}));
+    })
   ]);
-  const divisions = currentDivisions(config, tournaments);
+  // Only years with something to show are offered, newest first, so a new year
+  // becomes the default once its first split is set up.
+  const seasons = configs.map((config, index) => ({ year: String(calendar[index]), splits: seasonSplits(config, tournaments) }))
+    .filter(season => season.splits.length);
+  const season = seasons.find(item => item.year === wantedYear) || seasons[0];
+  const split = season?.splits.find(item => item.key === wantedSplit) || season?.splits[0];
+  const divisions = split?.divisions || [];
   const results = await Promise.allSettled(divisions.map(async division => {
     const [matches, standings] = await Promise.allSettled([
       getMatches(division.id, refresh), request(`/api/tournament/${division.id}/standings`, refresh)
@@ -100,5 +119,6 @@ export async function loadSeries(refresh = false) {
   const loaded = results.filter(result => result.status === "fulfilled").map(result => result.value);
   const series = loaded.flatMap(result => result.series);
   const teams = [...new Set([...loaded.flatMap(result => result.teams), ...series.flatMap(item => [item.team1, item.team2])].filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  return { series, teams, divisions, incomplete: loaded.length !== results.length || loaded.some(result => result.incomplete) };
+  return { series, teams, divisions, years: seasons.map(item => item.year), year: season?.year || "",
+    splits: season?.splits || [], split: split?.key || "", incomplete: loaded.length !== results.length || loaded.some(result => result.incomplete) };
 }

@@ -136,7 +136,13 @@ async function logoFromUrl(url) {
   const pending = (async () => {
     const original = new URL(url, location.href);
     if (original.origin === "https://thearchiveslol.com") {
-      return fetchLogo(makeProxyUrl(url), url);
+      try {
+        return await fetchLogo(makeProxyUrl(url), url);
+      } catch (error) {
+        const collapsed = url.replace(/(?<!\/)_{2,}/g, "_");
+        if (collapsed === url) throw error;
+        return fetchLogo(makeProxyUrl(collapsed), url);
+      }
     }
     try {
       return await fetchLogo(url, url);
@@ -853,15 +859,21 @@ async function reloadSeries(refresh = false) {
   $("reloadSeries").disabled = true;
   apiStatus("Loading Archives series and teams…");
   try {
-    const data = await loadSeries(refresh);
+    const data = await loadSeries(refresh, $("yearSelect").value, $("splitSelect").value);
     if (request !== listRequest) return;
     apiSeries = data.series;
     apiTeams = data.teams;
+    $("yearSelect").replaceChildren(...data.years.map(year => new Option(year)));
+    $("yearSelect").value = data.year;
+    $("yearSelect").disabled = data.years.length === 0;
+    $("splitSelect").replaceChildren(...data.splits.map(split => new Option(split.label, split.key)));
+    $("splitSelect").value = data.split;
+    $("splitSelect").disabled = data.splits.length === 0;
     $("teamNames").replaceChildren(...apiTeams.map(name => new Option(name)));
     setOptions($("divisionFilter"), "All divisions", data.divisions.map(d => [d.division, d.division]));
     updateSeriesOptions();
     apiStatus(data.incomplete ? "Some Archives data could not load. Reload lists to retry." :
-      data.divisions.length ? `${data.divisions[0].split} ${data.divisions[0].year} · ${apiSeries.length} series · ${apiTeams.length} teams` : "No configured split found. Manual editing is available.", data.incomplete);
+      data.divisions.length ? `${data.splits.find(item => item.key === data.split).label} ${data.year} · ${apiSeries.length} series · ${apiTeams.length} teams` : "No configured split found. Manual editing is available.", data.incomplete);
   } catch (error) {
     if (request === listRequest) apiStatus(`${error.message} Manual editing is available.`, true);
   } finally {
@@ -869,15 +881,35 @@ async function reloadSeries(refresh = false) {
   }
 }
 
+function changeSplit() {
+  apiSeries = []; // Never leave the old split's matches listed under the new one.
+  updateSeriesOptions();
+  reloadSeries();
+}
+
+// The team each side's logo was last set up for.
+const logoTeams = ["AEON FORGE", "AEON AETHER"];
+
 function setTeamFromApi(team, name) {
   $(`team${team}Name`).value = name;
+  logoTeams[team - 1] = name;
   assignLogoUrl(team, logoUrl(name));
 }
 
 function autocompleteTeam(team) {
   const name = $(`team${team}Name`).value.trim();
+  const previous = logoTeams[team - 1];
   const match = apiTeams.find(item => item.toLowerCase() === name.toLowerCase());
-  if (match) setTeamFromApi(team, match);
+  if (name.toLowerCase() === previous.toLowerCase()) {
+    if (match) $(`team${team}Name`).value = match; // Same team: keep its logo.
+    return;
+  }
+  logoTeams[team - 1] = name;
+  if (match) {
+    setTeamFromApi(team, match);
+  } else if ($(`team${team}LogoUrl`).value === logoUrl(previous)) {
+    $(`team${team}LogoUrl`).value = ""; // Drop the previous team's logo.
+  }
 }
 
 function updateGames(value = "") {
@@ -903,6 +935,9 @@ function updateGameHeadline() {
 function setSeriesScores(series) {
   $("team1Score").value = (swapped ? series.t2Wins : series.t1Wins) ?? 0;
   $("team2Score").value = (swapped ? series.t1Wins : series.t2Wins) ?? 0;
+  // The API gives no format; an unfinished series keeps what is in the field.
+  const wins = Math.max(series.t1Wins ?? 0, series.t2Wins ?? 0);
+  if (series.winner && wins) $("seriesType").value = `BEST OF ${wins * 2 - 1}`;
 }
 
 function chooseSeries(select, other) {
@@ -977,12 +1012,15 @@ function swapTeams() {
     }
   }
   defaultLogoOrder.reverse();
+  logoTeams.reverse();
   swapped = !swapped;
   closeEditor();
   schedulePreview(0);
 }
 
 function bindApiEvents() {
+  $("yearSelect").addEventListener("change", changeSplit);
+  $("splitSelect").addEventListener("change", changeSplit);
   $("seriesSearch").addEventListener("input", updateSeriesOptions);
   $("divisionFilter").addEventListener("change", updateSeriesOptions);
   $("streamedFilter").addEventListener("change", updateSeriesOptions);
@@ -1017,7 +1055,6 @@ function bindEvents() {
   // Only bind the sidebar inputs. The inline editor has its own Apply action.
   document.querySelectorAll("aside input").forEach(input => {
     input.addEventListener("input", () => {
-      if (/^team[12]Name$/.test(input.id)) autocompleteTeam(Number(input.id[4]));
       if (/^team[12]LogoUrl$/.test(input.id)) {
         const team = Number(input.id[4]);
         droppedFiles.delete(team);
@@ -1026,6 +1063,7 @@ function bindEvents() {
       schedulePreview();
     });
     input.addEventListener("change", () => {
+      if (/^team[12]Name$/.test(input.id)) autocompleteTeam(Number(input.id[4]));
       if (/^team[12]LogoFile$/.test(input.id)) {
         const team = Number(input.id[4]);
         droppedFiles.delete(team);

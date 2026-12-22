@@ -1,8 +1,8 @@
 # The Archives — Social Graphic Generator
 
 Single-page tool that produces **matchup**, **spoiler warning**, **results** and
-**YouTube thumbnail** graphics. Select an Archives series or enter the details
-manually. Export individual PNGs or all four as a ZIP. The social graphics are
+**YouTube thumbnail** graphics. Select an Archives series (the latest split is
+shown first; earlier ones can be picked) or enter the details manually. Export individual PNGs or all four as a ZIP. The social graphics are
 1024 × 1024 and the thumbnail is 1920 × 1080.
 
 Everything happens in the browser. There is no server-side code, no database and
