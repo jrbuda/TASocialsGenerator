@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,26 +13,67 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-    <link rel="stylesheet" href="./styles.css?v=3">
+    <link rel="stylesheet" href="./styles.css?v=6">
 </head>
-
 <body>
     <div class="app">
         <aside>
             <h1 class="sr-only">The Archives | Graphic Generator</h1>
+
+            <h2>Find an Archives series</h2>
+            <p id="apiStatus" role="status" aria-live="polite">Loading series…</p>
+            <div class="fields-two">
+                <div class="field">
+                    <label for="yearSelect">Year</label>
+                    <select id="yearSelect" disabled><option value="">Latest</option></select>
+                </div>
+                <div class="field">
+                    <label for="splitSelect">Split</label>
+                    <select id="splitSelect" disabled><option value="">Latest</option></select>
+                </div>
+            </div>
+            <div class="field">
+                <label for="seriesSearch">Search teams or series</label>
+                <input id="seriesSearch" type="search" placeholder="Search series" autocomplete="off">
+            </div>
+            <div class="field">
+                <label for="divisionFilter">Division filter</label>
+                <select id="divisionFilter"><option value="">All divisions</option></select>
+            </div>
+            <label class="checkbox"><input id="streamedFilter" type="checkbox"> Streamed matches only</label>
+            <div class="field">
+                <label for="completedSeries">Recently completed series</label>
+                <select id="completedSeries"><option value="">Choose completed series</option></select>
+            </div>
+            <div class="field">
+                <label for="upcomingSeries">Upcoming series</label>
+                <select id="upcomingSeries"><option value="">Choose upcoming series</option></select>
+            </div>
+            <div class="fields-two">
+                <button id="reloadSeries" type="button">Reload lists</button>
+                <button id="refreshResults" type="button" disabled>Refresh results</button>
+            </div>
+            <p id="selectedSeriesLabel">No series selected</p>
+            <datalist id="teamNames"></datalist>
+
             <h2 class="section-title">Match information</h2>
             <div class="field">
                 <label for="division">Division</label>
                 <input id="division" value="ELDER" autocomplete="off">
             </div>
             <div class="field">
-                <label for="stageText">Stage text (matchup and spoiler)</label>
+                <label for="stageText">Stage text (matchup, spoiler and thumbnail)</label>
                 <input id="stageText" value="Swiss Stage" autocomplete="off">
+            </div>
+            <div class="field">
+                <label for="splitText">Split text (all graphics)</label>
+                <input id="splitText" value="FALL SPLIT" autocomplete="off">
             </div>
 
             <h2 class="section-title">Team 1</h2>
             <div class="field">
-                <input id="team1Name" value="AEON FORGE" autocomplete="off" aria-label="Team 1 name">
+                <label for="team1Name">Team 1 name</label>
+                <input id="team1Name" list="teamNames" value="AEON FORGE" autocomplete="off">
             </div>
             <div class="field">
                 <label for="team1LogoUrl">Logo URL</label>
@@ -46,7 +86,8 @@
 
             <h2 class="section-title">Team 2</h2>
             <div class="field">
-                <input id="team2Name" value="AEON AETHER" autocomplete="off" aria-label="Team 2 name">
+                <label for="team2Name">Team 2 name</label>
+                <input id="team2Name" list="teamNames" value="AEON AETHER" autocomplete="off">
             </div>
             <div class="field">
                 <label for="team2LogoUrl">Logo URL</label>
@@ -56,6 +97,8 @@
                 <label for="team2LogoFile">Or upload a logo (takes priority over URL)</label>
                 <input id="team2LogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml">
             </div>
+
+            <button id="swapTeams" type="button">Swap teams</button>
 
             <h2>Final score</h2>
             <div class="fields-two">
@@ -68,13 +111,37 @@
                     <input id="team2Score" type="number" min="0" step="1" value="1">
                 </div>
             </div>
+            <p>Results show the winning team's logo and name, with the score ordered winner–loser.</p>
+
+            <h2>Thumbnail</h2>
+            <div class="field">
+                <label for="gameSelect">Individual game</label>
+                <select id="gameSelect" disabled><option value="">Entire series / manual</option></select>
+            </div>
+            <div class="field">
+                <label for="headline">Headline</label>
+                <input id="headline" value="HIGHLIGHTS" autocomplete="off">
+            </div>
+            <div class="fields-two">
+                <div class="field">
+                    <label for="seriesType">Series format</label>
+                    <input id="seriesType" value="BEST OF 5" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="splitYear">Split year</label>
+                    <input id="splitYear" value="2026" autocomplete="off">
+                </div>
+            </div>
 
             <div class="button-grid">
+                <button id="previewBtn" type="button">Refresh preview</button>
                 <button id="exportMatchupBtn" type="button">Export matchup PNG</button>
                 <button id="exportSpoilerBtn" type="button">Export spoiler PNG</button>
                 <button id="exportResultsBtn" type="button">Export results PNG</button>
-                <button id="exportAllBtn" class="primary" type="button">Export all 3 as ZIP</button>
+                <button id="exportThumbnailBtn" type="button">Export thumbnail PNG</button>
+                <button id="exportAllBtn" class="primary" type="button">Export all 4 as ZIP</button>
             </div>
+            <p class="hint">Archives logos use the server-side proxy. Other logo URLs try a direct request and fall back to the proxy for allowlisted hosts. You can also upload or drop a file.</p>
         </aside>
 
         <main>
@@ -83,9 +150,11 @@
                     <button type="button" class="active" data-preview="matchup" aria-pressed="true">Matchup</button>
                     <button type="button" data-preview="spoiler" aria-pressed="false">Spoiler Warning</button>
                     <button type="button" data-preview="results" aria-pressed="false">Results</button>
+                    <button type="button" data-preview="thumbnail" aria-pressed="false">Thumbnail</button>
                 </div>
                 <span id="status" role="status" aria-live="polite">Loading template and font…</span>
             </div>
+            <p id="logoWarning" class="error" role="status"></p>
             <div class="preview-frame">
                 <div class="preview-stage" id="previewStage">
                     <canvas id="previewCanvas" width="1024" height="1024" aria-label="Graphic preview"></canvas>
@@ -99,13 +168,10 @@
                     </form>
                 </div>
             </div>
-            <p class="preview-help">Click a name, division, stage label, or result score to edit it. Click a logo to
-                upload, or drag and drop an image or image URL onto it. Names over 18 characters wrap onto two lines.
-            </p>
+            <p class="preview-help">Click any editable text in the graphic to change it. Click a logo to upload, or drag and drop an image or image URL onto it. Names over 18 characters wrap onto two lines. Changes to shared fields apply to every graphic.</p>
         </main>
     </div>
 
-    <script type="module" src="./app.js?v=3"></script>
+    <script type="module" src="./app.js?v=6"></script>
 </body>
-
 </html>

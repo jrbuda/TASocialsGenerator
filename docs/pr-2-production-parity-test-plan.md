@@ -43,8 +43,9 @@ PORT=8081 node tools/dev-server.mjs
 - applies the same API path/query restrictions proposed for production;
 - allows GET requests only and keeps the proxy same-origin.
 
-Both proxy routes are available locally, so either fix can be tested: using the existing
-production `/logo-proxy` route, or adding the PR's `/api-proxy` route.
+The rebuilt app uses the existing production `/logo-proxy/thearchiveslol.com/`
+route for API requests and Archives icons. The alternative `/api-proxy` route
+remains available in the dev server for comparison.
 
 ## Test checklist
 
@@ -53,7 +54,7 @@ Use Chrome or Edge DevTools and watch the Console and Network tabs.
 | Area | Try this | Expected |
 | --- | --- | --- |
 | Boot | Open the dev-server URL | Page loads; four preview tabs are visible; no console errors |
-| API | Click "Reload lists" | Series and teams populate; network calls are same-origin `/api-proxy/...`; no CORS errors |
+| API | Click "Reload lists" | Series and teams populate; network calls are same-origin `/logo-proxy/thearchiveslol.com/...`; no CORS errors |
 | Series | Select a completed series | Team names, logos, scores, division, split, and year populate all previews |
 | Filters | Search, filter by division, toggle "Streamed matches only" | Completed and upcoming lists both narrow correctly |
 | Refresh | Change a team order with "Swap teams", then click "Refresh results" | Scores update; team order/edit state is preserved |
@@ -68,28 +69,24 @@ The current live season has no real upcoming series, so an empty upcoming list i
 To test that flow, temporarily use a mock response or wait for the API to return future
 non-bye matches.
 
-## Known issues to check/fix
-
-These are present in the current PR branch:
+## Regression checks
 
 - **Missing icon:** `BLIGHT: Ascendant` (current Fall Split Krug) maps to
-  `/icons/BLIGHT_Ascendant.png`, which returns 404. Selecting one of those series currently
-  fails the preview/export. It should fall back to a default/placeholder logo or show a
-  recoverable warning instead of failing.
-- **Merge regression:** the inline editor lost focus restoration after Apply/Cancel/Escape
-  and click-outside dismissal. The earlier `e9b8bf1` follow-ups should be restored.
-- **Stage label fallback:** the app again matches the literal text "Swiss Stage"; renaming
-  that artwork in the template will break rendering.
+  `/icons/BLIGHT_Ascendant.png`, which returns 404. Select one of those series and
+  confirm that previews and exports use a placeholder and display the warning.
+- **Inline editor:** confirm Apply/Cancel/Escape return focus to the opening
+  hotspot and clicking outside dismisses the editor.
+- **Stage label fallback:** temporarily rename the "Swiss Stage" text in a test
+  copy of the template and confirm the matchup and spoiler labels still render.
 
 ## Production notes
 
 Local success does not prove the deployed site works. The production app is Apache at
 `https://socialgen.budaslounge.com/`. Deployment configuration is maintainer-managed and is
-not part of this repository. Two things still need attention before deploy:
+not part of this repository. Before deploy:
 
-1. **API route:** production has the existing `/logo-proxy` route, but not the PR's
-   `/api-proxy` route. Reusing `/logo-proxy/thearchiveslol.com/...` is the smallest change;
-   otherwise add an equivalent restricted route to the production Apache vhost.
+1. **API route:** verify production's existing `/logo-proxy/thearchiveslol.com/...`
+   route permits the API GET paths and query strings used by the app.
 2. **New assets:** the deployment process needs to publish `api.js` and `thumbnail.svg`
    along with the existing app files.
 

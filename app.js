@@ -1,32 +1,32 @@
 /**
  * The Archives | Graphic Generator
- * Drop-in replacement for app.js. Works with the existing index.html and styles.css.
- * Template: template.svg (Affinity export with three 1024 x 1024 artboards).
+ * Social artboards (1024 × 1024) and thumbnail (1920 × 1080).
+ * Use with the accompanying index.html, styles.css and both SVG templates.
  */
 import { Canvg } from "https://cdn.jsdelivr.net/npm/canvg@4.0.3/+esm";
+
+import { logoUrl, getMatches, loadSeries, seriesKey, seriesOptions } from "./api.js?v=6";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
 const FONT_FAMILY = '"Bebas Neue"';
 const TEMPLATE_URL = "./template.svg";
+const THUMBNAIL_URL = "./thumbnail.svg";
 const LOGO_PROXY = "./logo-proxy/";
 const SIZE = 1024;
 
 const ARTBOARDS = Object.freeze({
-  matchup: { x: 0, filename: "matchup" },
-  spoiler: { x: 1074, filename: "spoiler-warning" },
-  results: { x: 2148, filename: "results" }
+  matchup: { x: 0, width: SIZE, height: SIZE, filename: "matchup" },
+  spoiler: { x: 1074, width: SIZE, height: SIZE, filename: "spoiler-warning" },
+  results: { x: 2148, width: SIZE, height: SIZE, filename: "results" },
+  thumbnail: { x: 0, width: 1920, height: 1080, filename: "thumbnail" }
 });
 
-// Hotspot rectangles, in artwork pixels (0..1024 per artboard).
-//
-// These are the one place that mirrors template.svg GEOMETRY instead of
-// measuring it: text and logos are positioned by reading the SVG at render
-// time, but these boxes are fixed. If the template is re-exported with the
-// logos or text blocks moved, the artwork follows and these do not -- clicks
-// would silently land on the wrong thing. Re-measure them then.
+// Hotspot rectangles are fixed in artwork pixels for each SVG. Re-measure
+// them whenever a template re-export moves its logos or text blocks.
 const HOTSPOTS = Object.freeze({
   matchup: [
+    { type: "text", field: "splitText", label: "Edit split", x: 30, y: 103, w: 355, h: 124 },
     { type: "logo", team: 1, label: "Change Team 1 logo", x: 42, y: 272, w: 341, h: 342 },
     { type: "logo", team: 2, label: "Change Team 2 logo", x: 643, y: 272, w: 341, h: 342 },
     { type: "text", field: "team1Name", label: "Edit Team 1 name", x: 12, y: 614, w: 405, h: 125 },
@@ -35,14 +35,26 @@ const HOTSPOTS = Object.freeze({
     { type: "text", field: "stageText", label: "Edit stage text", x: 85, y: 845, w: 855, h: 135 }
   ],
   spoiler: [
+    { type: "text", field: "splitText", label: "Edit split", x: 30, y: 103, w: 355, h: 124 },
     { type: "text", field: "division", label: "Edit division", x: 639, y: 103, w: 355, h: 124 },
     { type: "text", field: "stageText", label: "Edit stage text", x: 85, y: 845, w: 855, h: 135 }
   ],
   results: [
+    { type: "text", field: "splitText", label: "Edit split", x: 30, y: 103, w: 355, h: 124 },
     { type: "logo", team: "winner", label: "Change winning team logo", x: 341, y: 275, w: 342, h: 340 },
     { type: "text", field: "winnerName", label: "Edit winning team name", x: 286, y: 612, w: 451, h: 135 },
     { type: "score", label: "Edit final scores", x: 260, y: 760, w: 506, h: 230 },
     { type: "text", field: "division", label: "Edit division", x: 639, y: 103, w: 355, h: 124 }
+  ],
+  thumbnail: [
+    { type: "text", field: "headline", label: "Edit headline", x: 410, y: 85, w: 1100, h: 130 },
+    { type: "text", field: "seriesType", label: "Edit series format", x: 1690, y: 65, w: 210, h: 150 },
+    { type: "logo", team: 1, label: "Change Team 1 logo", x: 295, y: 320, w: 390, h: 390 },
+    { type: "logo", team: 2, label: "Change Team 2 logo", x: 1235, y: 320, w: 390, h: 390 },
+    { type: "text", field: "team1Name", label: "Edit Team 1 name", x: 84, y: 756, w: 810, h: 199 },
+    { type: "text", field: "team2Name", label: "Edit Team 2 name", x: 1026, y: 756, w: 810, h: 199 },
+    { type: "text", fields: ["division", "stageText"], label: "Edit division and stage", x: 340, y: 986, w: 1240, h: 44 },
+    { type: "text", fields: ["splitYear", "splitText"], label: "Edit year and split", x: 340, y: 1030, w: 1240, h: 50 }
   ]
 });
 
@@ -50,8 +62,11 @@ const $ = id => document.getElementById(id);
 const filePromises = new WeakMap();
 const urlPromises = new Map();
 const droppedFiles = new Map();
+const defaultLogoOrder = [0, 1];
 
 let templateSource = "";
+let thumbnailSource = "";
+let defaultLogos = [];
 let activeArtboard = "matchup";
 let editingFields = [];
 let lastTrigger = null;
@@ -104,7 +119,7 @@ function makeProxyUrl(url) {
 async function fetchLogo(url, displayedUrl) {
   let response;
   try {
-    response = await fetch(url, { mode: "cors" });
+    response = await fetch(url, { mode: "cors", signal: AbortSignal.timeout(10000) });
   } catch {
     throw new Error(`Cannot fetch logo from ${displayedUrl} (possibly CORS).`);
   }
@@ -119,13 +134,23 @@ async function fetchLogo(url, displayedUrl) {
 async function logoFromUrl(url) {
   if (urlPromises.has(url)) return urlPromises.get(url);
   const pending = (async () => {
+    const original = new URL(url, location.href);
+    if (original.origin === "https://thearchiveslol.com") {
+      try {
+        return await fetchLogo(makeProxyUrl(url), url);
+      } catch (error) {
+        const collapsed = url.replace(/(?<!\/)_{2,}/g, "_");
+        if (collapsed === url) throw error;
+        return fetchLogo(makeProxyUrl(collapsed), url);
+      }
+    }
     try {
       return await fetchLogo(url, url);
     } catch (directError) {
-      const proxyUrl = makeProxyUrl(url);
-      if (!proxyUrl) throw directError;
+      const fallbackUrl = makeProxyUrl(url);
+      if (!fallbackUrl) throw directError;
       try {
-        return await fetchLogo(proxyUrl, url);
+        return await fetchLogo(fallbackUrl, url);
       } catch (proxyError) {
         if (/HTTP 403/.test(proxyError.message)) {
           const host = new URL(url, location.href).host;
@@ -144,14 +169,35 @@ async function logoFromUrl(url) {
   }
 }
 
-async function getTeamLogo(index) {
+async function getTeamLogo(index, warnings) {
   const dropped = droppedFiles.get(index);
   const chosen = requireElement(`team${index}LogoFile`).files?.[0];
   const url = requireElement(`team${index}LogoUrl`).value.trim();
   const file = dropped || chosen;
   if (file) return readFile(file);
-  if (url) return logoFromUrl(url);
-  return null; // Keep the original logo from the Affinity template.
+  if (url) {
+    try {
+      return await logoFromUrl(url);
+    } catch (error) {
+      const original = new URL(url, location.href);
+      if (original.origin !== "https://thearchiveslol.com" || !original.pathname.startsWith("/icons/")) throw error;
+      warnings.push(`Team ${index} logo unavailable. Using a placeholder; upload a replacement.`);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 300;
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#303030";
+      context.beginPath();
+      context.arc(150, 150, 130, 0, 2 * Math.PI);
+      context.fill();
+      context.fillStyle = "#ddd";
+      context.font = "bold 100px Arial";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText("?", 150, 150);
+      return canvas.toDataURL("image/png");
+    }
+  }
+  return defaultLogos[defaultLogoOrder[index - 1]];
 }
 
 async function collectData() {
@@ -162,17 +208,24 @@ async function collectData() {
   if (!score1Raw || !score2Raw || ![score1, score2].every(n => Number.isSafeInteger(n) && n >= 0)) {
     throw new Error("Both scores must be non-negative whole numbers.");
   }
-  const [logo1, logo2] = await Promise.all([getTeamLogo(1), getTeamLogo(2)]);
+  const warnings = [];
+  const [logo1, logo2] = await Promise.all([getTeamLogo(1, warnings), getTeamLogo(2, warnings)]);
   return {
+    warnings,
     division: requireElement("division").value.trim() || "DIVISION",
     stageText: requireElement("stageText").value.trim() || "Swiss Stage",
+    splitText: requireElement("splitText").value.trim() || "FALL SPLIT",
+    splitYear: requireElement("splitYear").value.trim(),
+    gameNumber: Math.max(0, $("gameSelect").selectedIndex),
+    headline: requireElement("headline").value.trim() || "HIGHLIGHTS",
+    seriesType: requireElement("seriesType").value.trim() || "BEST OF 5",
     team1: { name: requireElement("team1Name").value.trim() || "TEAM 1", score: score1, logo: logo1 },
     team2: { name: requireElement("team2Name").value.trim() || "TEAM 2", score: score2, logo: logo2 }
   };
 }
 
-function parseSvg() {
-  const documentSvg = new DOMParser().parseFromString(templateSource, "image/svg+xml");
+function parseSvg(source = templateSource) {
+  const documentSvg = new DOMParser().parseFromString(source, "image/svg+xml");
   if (documentSvg.querySelector("parsererror")) throw new Error("template.svg is not valid SVG.");
   return documentSvg;
 }
@@ -187,6 +240,15 @@ function getSvgText(svg, id) {
   const text = getSvgGroup(svg, id).querySelector("text");
   if (!text) throw new Error(`SVG layer ${id} has no text element.`);
   return text;
+}
+
+function embeddedLogo(svg, groupId) {
+  const use = getSvgGroup(svg, groupId).querySelector("use");
+  const href = use?.getAttributeNS(XLINK_NS, "href") || use?.getAttribute("href");
+  const image = href && svg.getElementById(href.slice(1));
+  const data = image?.getAttributeNS(XLINK_NS, "href") || image?.getAttribute("href");
+  if (!data) throw new Error(`Missing default logo for ${groupId}.`);
+  return data;
 }
 
 // Coordinates are transformed through ALL Affinity parent groups. Never use
@@ -228,10 +290,10 @@ function putLogo(svg, groupId, imageData) {
 }
 
 // Font measurements must use the same Bebas Neue face that canvg renders.
-function textWidth(text, fontSize) {
+function textWidth(text, fontSize, family = FONT_FAMILY, weight = "400") {
   const canvas = textWidth.canvas || (textWidth.canvas = document.createElement("canvas"));
   const ctx = canvas.getContext("2d");
-  ctx.font = `${fontSize}px ${FONT_FAMILY}`;
+  ctx.font = `${weight} ${fontSize}px ${family}`;
   return ctx.measureText(text).width;
 }
 
@@ -313,13 +375,15 @@ function setDivision(svg, artboard, division) {
   centreText(getSvgText(svg, id), division.toUpperCase(), ARTBOARDS[artboard].x + 822, 280);
 }
 
+function setSplit(svg, artboard, split) {
+  const id = { matchup: "SPLIT2", spoiler: "SPLIT1", results: "SPLIT" }[artboard];
+  centreText(getSvgText(svg, id), split.toUpperCase(), ARTBOARDS[artboard].x + 202, 320);
+}
+
 function setStage(svg, artboard, stageLabel) {
   const id = { matchup: "SERIES-INFO1", spoiler: "SERIES-INFO" }[artboard];
   if (!id) return; // The results graphic has no stage label.
   const group = getSvgGroup(svg, id);
-  // Prefer the text that currently reads "swiss stage", but fall back to the
-  // group's first text: the label is designer-editable artwork, and matching on
-  // its wording alone would turn a rename in Affinity into a hard render error.
   const label = [...group.querySelectorAll("text")].find(text =>
     text.textContent.trim().toLowerCase() === "swiss stage"
   ) || group.querySelector("text");
@@ -333,11 +397,13 @@ function setMatchup(svg, data) {
   setTeamName(svg, "left-team-name1", "AEON_Forge.png1", data.team1.name);
   setTeamName(svg, "right-team-name", "AEON_Aether.png", data.team2.name);
   setDivision(svg, "matchup", data.division);
+  setSplit(svg, "matchup", data.splitText);
   setStage(svg, "matchup", data.stageText);
 }
 
 function setSpoiler(svg, data) {
   setDivision(svg, "spoiler", data.division);
+  setSplit(svg, "spoiler", data.splitText);
   setStage(svg, "spoiler", data.stageText);
 }
 
@@ -350,6 +416,7 @@ function setResults(svg, data) {
   putLogo(svg, "AEON_Forge.png", winner.logo);
   setTeamName(svg, "left-team-name", "AEON_Forge.png", winner.name);
   setDivision(svg, "results", data.division);
+  setSplit(svg, "results", data.splitText);
   const resultText = [...svg.querySelectorAll("text")].find(text =>
     Math.abs(parseFloat(text.style.fontSize) - 300) < 0.001
   );
@@ -357,31 +424,92 @@ function setResults(svg, data) {
   centreText(resultText, `${winner.score}-${loser.score}`, ARTBOARDS.results.x + SIZE / 2, 500);
 }
 
+// Thumbnail text retains its original Arial weight, colour and transformed layer.
+// Each line receives its own baseline in the original 1920×1080 coordinates.
+function thumbnailLines(svg, id, lines, centreX, baselines, maxWidth, baseSize) {
+  const group = getSvgGroup(svg, id);
+  const originals = [...group.querySelectorAll("text")];
+  const first = originals[0];
+  const parent = first.parentElement;
+  const matrix = transformToRoot(parent);
+  const scale = Math.hypot(matrix.a, matrix.b) || 1;
+  const weight = first.style.fontWeight || "700";
+  const family = weight === "900" ? '"Arial Black", Arial, sans-serif' : "Arial, sans-serif";
+  const nominalSize = baseSize || parseFloat(first.style.fontSize);
+  const longest = Math.max(1, ...lines.map(line => textWidth(line, nominalSize, family, weight)));
+  const size = Math.min(nominalSize, maxWidth / scale * nominalSize / longest);
+  const inverse = matrix.inverse();
+  const newTexts = lines.map((line, index) => {
+    const node = first.cloneNode(false);
+    node.style.fontFamily = family;
+    node.style.fontWeight = weight;
+    node.style.fontSize = `${size}px`;
+    node.style.letterSpacing = "0px";
+    node.style.textAnchor = "start";
+    node.setAttribute("text-anchor", "start");
+    const point = inverse.transformPoint({x: centreX, y: baselines[index]});
+    node.setAttribute("x", String(point.x - textWidth(line, size, family, weight) / 2));
+    node.setAttribute("y", String(point.y));
+    node.textContent = line;
+    return node;
+  });
+  first.before(...newTexts);
+  originals.forEach(node => node.remove());
+}
+
+function setThumbnail(svg, data) {
+  // Remove off-canvas artboard previews from this Affinity export.
+  for (const id of ["Artboard1", "Artboard2"]) svg.getElementById(id)?.remove();
+  putLogo(svg, "Maroon_Clubhouse.png", data.team1.logo);
+  putLogo(svg, "AEON_Javengers.png", data.team2.logo);
+  for (const [id, logo, team] of [
+    ["blue-team-name", "Maroon_Clubhouse.png", data.team1],
+    ["red-team-name", "AEON_Javengers.png", data.team2]
+  ]) {
+    const lines = splitTeamName(team.name.toUpperCase());
+    thumbnailLines(svg, id, lines, globalLogoCentre(svg, logo),
+      lines.length === 1 ? [879] : [845, 919], 760, 49);
+  }
+  thumbnailLines(svg, "headline", [data.headline.toUpperCase()], 960, [193.5], 1100);
+  const series = data.seriesType.toUpperCase();
+  const seriesLines = /^BEST\s+OF\s+.+$/.test(series)
+    ? ["BEST", series.replace(/^BEST\s+/, "")] : splitTeamName(series);
+  thumbnailLines(svg, "series-type", seriesLines, 1789,
+    seriesLines.length === 1 ? [148] : [126, 169], 164);
+  thumbnailLines(svg, "match-date", [
+    `${data.division} ${data.stageText}`.toUpperCase(),
+    [data.splitYear, data.splitText].filter(Boolean).join(" ").toUpperCase()
+  ], 960, [1026.25, 1065.25], 1100);
+}
+
 function makeSvg(data, artboard) {
   if (!ARTBOARDS[artboard]) throw new Error(`Unknown artboard: ${artboard}`);
-  const svg = parseSvg();
-  normaliseFont(svg);
+  const svg = parseSvg(artboard === "thumbnail" ? thumbnailSource : templateSource);
+  if (artboard !== "thumbnail") normaliseFont(svg);
   if (artboard === "matchup") setMatchup(svg, data);
   if (artboard === "spoiler") setSpoiler(svg, data);
   if (artboard === "results") setResults(svg, data);
+  if (artboard === "thumbnail") setThumbnail(svg, data);
   const root = svg.documentElement;
-  root.setAttribute("viewBox", `${ARTBOARDS[artboard].x} 0 ${SIZE} ${SIZE}`);
-  root.setAttribute("width", String(SIZE));
-  root.setAttribute("height", String(SIZE));
+  const {x, width, height} = ARTBOARDS[artboard];
+  root.setAttribute("viewBox", `${x} 0 ${width} ${height}`);
+  root.setAttribute("width", String(width));
+  root.setAttribute("height", String(height));
   root.setAttribute("preserveAspectRatio", "xMidYMid meet");
   return new XMLSerializer().serializeToString(svg);
 }
 
-function newCanvas() {
+function newCanvas(artboard) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = SIZE;
+  canvas.width = ARTBOARDS[artboard].width;
+  canvas.height = ARTBOARDS[artboard].height;
   return canvas;
 }
 
 async function renderSvg(svg, canvas) {
   const ctx = canvas.getContext("2d", { alpha: true });
   if (!ctx) throw new Error("Canvas rendering is unavailable in this browser.");
-  ctx.clearRect(0, 0, SIZE, SIZE);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   const renderer = Canvg.fromString(ctx, svg);
   try {
     await renderer.render();
@@ -397,7 +525,7 @@ function canvasBlob(canvas) {
 }
 
 async function graphicPng(data, artboard) {
-  const canvas = newCanvas();
+  const canvas = newCanvas(artboard);
   await renderSvg(makeSvg(data, artboard), canvas);
   return canvasBlob(canvas);
 }
@@ -418,7 +546,14 @@ function safeFilename(text) {
 }
 
 function filenamePrefix(data) {
-  return `${safeFilename(data.team1.name)}_vs_${safeFilename(data.team2.name)}`;
+  const context = [data.splitYear, data.splitText, data.division].filter(Boolean).map(safeFilename);
+  return [...context, `${safeFilename(data.team1.name)}_vs_${safeFilename(data.team2.name)}`].join("_");
+}
+
+function graphicFilename(data, artboard) {
+  const game = artboard === "thumbnail" && data.gameNumber ? `_game-${data.gameNumber}` : "";
+  const score = artboard === "results" ? `_${data.team1.score}-${data.team2.score}` : "";
+  return `${filenamePrefix(data)}${game}${score}_${ARTBOARDS[artboard].filename}.png`;
 }
 
 function winnerIndex() {
@@ -433,8 +568,6 @@ function closeEditor(restoreFocus = false) {
   popover.hidden = true;
   requireElement("popoverInputs").replaceChildren();
   editingFields = [];
-  // Send focus back to the hotspot that opened the editor, so a keyboard user
-  // does not restart tabbing from the top of the page.
   if (restoreFocus && lastTrigger?.isConnected) lastTrigger.focus();
 }
 
@@ -445,7 +578,8 @@ function openEditor(fields) {
   const host = requireElement("popoverInputs");
   const labels = {
     team1Name: "Team 1 name", team2Name: "Team 2 name", division: "Division",
-    stageText: "Stage text", team1Score: "Team 1 score", team2Score: "Team 2 score"
+    stageText: "Stage text", team1Score: "Team 1 score", team2Score: "Team 2 score",
+    splitText: "Split text", splitYear: "Split year", headline: "Thumbnail headline", seriesType: "Series format"
   };
   fields.forEach(id => {
     const original = requireElement(id);
@@ -460,6 +594,7 @@ function openEditor(fields) {
       input.step = "1";
     }
     input.value = original.value;
+    if (/^team[12]Name$/.test(id)) input.setAttribute("list", "teamNames");
     host.append(label, input);
   });
   requireElement("editPopover").hidden = false;
@@ -477,16 +612,22 @@ function saveEditor(event) {
       return;
     }
   }
-  for (const { id, value } of values) requireElement(id).value = value;
+  for (const { id, value } of values) {
+    const original = requireElement(id);
+    const changed = original.value !== value;
+    original.value = value;
+    if (changed && /^team[12]Name$/.test(id)) autocompleteTeam(Number(id[4]));
+  }
   closeEditor(true);
   schedulePreview();
 }
 
 function positionHotspot(button, spot) {
-  button.style.left = `${spot.x / SIZE * 100}%`;
-  button.style.top = `${spot.y / SIZE * 100}%`;
-  button.style.width = `${spot.w / SIZE * 100}%`;
-  button.style.height = `${spot.h / SIZE * 100}%`;
+  const {width, height} = ARTBOARDS[activeArtboard];
+  button.style.left = `${spot.x / width * 100}%`;
+  button.style.top = `${spot.y / height * 100}%`;
+  button.style.width = `${spot.w / width * 100}%`;
+  button.style.height = `${spot.h / height * 100}%`;
 }
 
 function assignedTeam(spot) {
@@ -572,7 +713,7 @@ function rebuildHotspots() {
         openEditor(["team1Score", "team2Score"]);
       } else {
         const nameField = spot.field === "winnerName" ? `team${winnerIndex()}Name` : spot.field;
-        openEditor([nameField]);
+        openEditor(spot.fields || [nameField]);
       }
     });
     if (spot.type === "logo") installLogoDrop(button, spot);
@@ -583,6 +724,13 @@ function rebuildHotspots() {
 function selectPreview(artboard) {
   if (!ARTBOARDS[artboard] || exportBusy) return;
   activeArtboard = artboard;
+  const {width, height} = ARTBOARDS[artboard];
+  const stage = requireElement("previewStage");
+  stage.style.aspectRatio = `${width} / ${height}`;
+  stage.classList.toggle("wide", artboard === "thumbnail");
+  const visible = requireElement("previewCanvas");
+  visible.width = width;
+  visible.height = height;
   closeEditor();
   document.querySelectorAll("[data-preview]").forEach(button => {
     const selected = button.dataset.preview === artboard;
@@ -601,13 +749,16 @@ async function refreshPreview() {
     const artboard = activeArtboard;
     const data = await collectData();
     if (request !== previewRequest) return;
-    const canvas = newCanvas();
+    const canvas = newCanvas(artboard);
     await renderSvg(makeSvg(data, artboard), canvas);
     if (request !== previewRequest) return;
-    const visible = requireElement("previewCanvas").getContext("2d");
-    visible.clearRect(0, 0, SIZE, SIZE);
+    const visibleCanvas = requireElement("previewCanvas");
+    visibleCanvas.width = canvas.width;
+    visibleCanvas.height = canvas.height;
+    const visible = visibleCanvas.getContext("2d");
     visible.drawImage(canvas, 0, 0);
-    setStatus("Preview ready · 1024 × 1024");
+    $("logoWarning").textContent = data.warnings.join(" ");
+    setStatus(`Preview ready · ${canvas.width} × ${canvas.height}`);
   } catch (error) {
     console.error(error);
     if (request === previewRequest) setStatus(error.message, true);
@@ -645,7 +796,8 @@ async function exportGraphic(artboard) {
     const data = await collectData();
     setStatus(`Exporting ${artboard}…`);
     const blob = await graphicPng(data, artboard);
-    saveBlob(blob, `${filenamePrefix(data)}_${ARTBOARDS[artboard].filename}.png`);
+    saveBlob(blob, graphicFilename(data, artboard));
+    $("logoWarning").textContent = data.warnings.join(" ");
     setStatus("PNG exported.");
   });
 }
@@ -658,28 +810,241 @@ async function exportZip() {
       throw new Error("A winner is needed to export results. Change the tied scores first.");
     }
     const zip = new window.JSZip();
-    for (const key of ["matchup", "spoiler", "results"]) {
+    for (const key of Object.keys(ARTBOARDS)) {
       setStatus(`Rendering ${key}…`);
-      zip.file(`${filenamePrefix(data)}_${ARTBOARDS[key].filename}.png`, await graphicPng(data, key));
+      zip.file(graphicFilename(data, key), await graphicPng(data, key));
     }
     setStatus("Creating ZIP…");
     saveBlob(await zip.generateAsync({ type: "blob" }), `${filenamePrefix(data)}_graphics.zip`);
+    $("logoWarning").textContent = data.warnings.join(" ");
     setStatus("ZIP exported.");
   });
 }
 
+let apiSeries = [];
+let apiTeams = [];
+let selectedSeries = null;
+let swapped = false;
+let listRequest = 0;
+let resultRequest = 0;
+let automaticHeadline = null;
+
+function apiStatus(message, error = false) {
+  $("apiStatus").textContent = message;
+  $("apiStatus").classList.toggle("error", error);
+}
+
+function setOptions(select, placeholder, options, value = select.value) {
+  select.replaceChildren(new Option(placeholder, ""), ...options.map(([label, key]) => new Option(label, key)));
+  select.value = value;
+  if (select.selectedIndex < 0) select.selectedIndex = 0;
+}
+
+function updateSeriesOptions() {
+  const filters = { search: $("seriesSearch").value, division: $("divisionFilter").value, streamed: $("streamedFilter").checked };
+  for (const [id, completed] of [["completedSeries", true], ["upcomingSeries", false]]) {
+    const items = seriesOptions(apiSeries, { ...filters, completed });
+    const options = items.map(item => {
+      const result = completed ? ` · ${item.t1Wins}–${item.t2Wins}` : "";
+      const date = item.scheduledTime || item.games?.at(-1)?.gameDate?.slice(0, 10) || "";
+      return [`${date} · ${item.division} · ${item.team1} vs ${item.team2}${result}${item.isStreamed ? " · Streamed" : ""}`, seriesKey(item)];
+    });
+    const key = selectedSeries && Boolean(selectedSeries.winner) === completed ? seriesKey(selectedSeries) : "";
+    setOptions($(id), items.length ? `Choose ${completed ? "completed" : "upcoming"} series` : "No matching series", options, key);
+  }
+}
+
+async function reloadSeries(refresh = false) {
+  const request = ++listRequest;
+  $("reloadSeries").disabled = true;
+  apiStatus("Loading Archives series and teams…");
+  try {
+    const data = await loadSeries(refresh, $("yearSelect").value, $("splitSelect").value);
+    if (request !== listRequest) return;
+    apiSeries = data.series;
+    apiTeams = data.teams;
+    $("yearSelect").replaceChildren(...data.years.map(year => new Option(year)));
+    $("yearSelect").value = data.year;
+    $("yearSelect").disabled = data.years.length === 0;
+    $("splitSelect").replaceChildren(...data.splits.map(split => new Option(split.label, split.key)));
+    $("splitSelect").value = data.split;
+    $("splitSelect").disabled = data.splits.length === 0;
+    $("teamNames").replaceChildren(...apiTeams.map(name => new Option(name)));
+    setOptions($("divisionFilter"), "All divisions", data.divisions.map(d => [d.division, d.division]));
+    updateSeriesOptions();
+    apiStatus(data.incomplete ? "Some Archives data could not load. Reload lists to retry." :
+      data.divisions.length ? `${data.splits.find(item => item.key === data.split).label} ${data.year} · ${apiSeries.length} series · ${apiTeams.length} teams` : "No configured split found. Manual editing is available.", data.incomplete);
+  } catch (error) {
+    if (request === listRequest) apiStatus(`${error.message} Manual editing is available.`, true);
+  } finally {
+    if (request === listRequest) $("reloadSeries").disabled = false;
+  }
+}
+
+function changeSplit() {
+  apiSeries = []; // Never leave the old split's matches listed under the new one.
+  updateSeriesOptions();
+  reloadSeries();
+}
+
+// The team each side's logo was last set up for.
+const logoTeams = ["AEON FORGE", "AEON AETHER"];
+
+function setTeamFromApi(team, name) {
+  $(`team${team}Name`).value = name;
+  logoTeams[team - 1] = name;
+  assignLogoUrl(team, logoUrl(name));
+}
+
+function autocompleteTeam(team) {
+  const name = $(`team${team}Name`).value.trim();
+  const previous = logoTeams[team - 1];
+  const match = apiTeams.find(item => item.toLowerCase() === name.toLowerCase());
+  if (name.toLowerCase() === previous.toLowerCase()) {
+    if (match) $(`team${team}Name`).value = match; // Same team: keep its logo.
+    return;
+  }
+  logoTeams[team - 1] = name;
+  if (match) {
+    setTeamFromApi(team, match);
+  } else if ($(`team${team}LogoUrl`).value === logoUrl(previous)) {
+    $(`team${team}LogoUrl`).value = ""; // Drop the previous team's logo.
+  }
+}
+
+function updateGames(value = "") {
+  const games = [...(selectedSeries?.games || [])].sort((a, b) => Date.parse(a.gameDate) - Date.parse(b.gameDate));
+  const options = games.map((game, index) => [`Game ${index + 1} · ${game.matchId}`, game.matchId]);
+  setOptions($("gameSelect"), "Entire series / manual", options, value);
+  $("gameSelect").disabled = options.length === 0;
+}
+
+function updateGameHeadline() {
+  const headline = $("headline");
+  if ($("gameSelect").value) {
+    automaticHeadline = `GAME ${$("gameSelect").selectedIndex} HIGHLIGHTS`;
+    headline.value = automaticHeadline;
+    selectPreview("thumbnail");
+  } else {
+    if (headline.value === automaticHeadline) headline.value = "HIGHLIGHTS";
+    automaticHeadline = null;
+    schedulePreview();
+  }
+}
+
+function setSeriesScores(series) {
+  $("team1Score").value = (swapped ? series.t2Wins : series.t1Wins) ?? 0;
+  $("team2Score").value = (swapped ? series.t1Wins : series.t2Wins) ?? 0;
+  // The API gives no format; an unfinished series keeps what is in the field.
+  const wins = Math.max(series.t1Wins ?? 0, series.t2Wins ?? 0);
+  if (series.winner && wins) $("seriesType").value = `BEST OF ${wins * 2 - 1}`;
+}
+
+function chooseSeries(select, other) {
+  const series = apiSeries.find(item => seriesKey(item) === select.value);
+  ++resultRequest;
+  selectedSeries = series || null;
+  $("refreshResults").disabled = !series;
+  other.value = "";
+  updateGames();
+  updateGameHeadline();
+  $("selectedSeriesLabel").textContent = series ? `Selected: ${series.team1} vs ${series.team2}` : "No series selected";
+  if (!series) return;
+  swapped = false;
+  defaultLogoOrder.splice(0, 2, 0, 1);
+  setTeamFromApi(1, series.team1);
+  setTeamFromApi(2, series.team2);
+  setSeriesScores(series);
+  $("division").value = series.division;
+  $("splitText").value = series.split;
+  $("splitYear").value = series.year;
+  closeEditor();
+  schedulePreview(0);
+}
+
+async function refreshResults() {
+  if (!selectedSeries) return;
+  const request = ++resultRequest;
+  const series = selectedSeries;
+  $("refreshResults").disabled = true;
+  apiStatus("Refreshing selected series results…");
+  try {
+    const matches = await getMatches(series.tournamentId, true);
+    if (request !== resultRequest) return;
+    const match = matches.find(item => item.id === series.id);
+    if (!match) throw new Error("Selected series is missing from the latest response.");
+    selectedSeries = { ...series, ...match };
+    apiSeries = apiSeries.map(item => seriesKey(item) === seriesKey(series) ? selectedSeries : item);
+    setSeriesScores(selectedSeries);
+    const game = $("gameSelect").value;
+    updateGames(game);
+    if (game && !$("gameSelect").value) updateGameHeadline();
+    updateSeriesOptions();
+    apiStatus(`Results refreshed · ${$("team1Score").value}–${$("team2Score").value}`);
+    schedulePreview(0);
+  } catch (error) {
+    if (request === resultRequest) apiStatus(error.message, true);
+  } finally {
+    if (request === resultRequest) $("refreshResults").disabled = false;
+  }
+}
+
+function swapTeams() {
+  if (exportBusy) return;
+  const files = [1, 2].map(team => droppedFiles.get(team) || $(`team${team}LogoFile`).files?.[0]);
+  for (const suffix of ["Name", "Score", "LogoUrl"]) {
+    const left = $(`team1${suffix}`);
+    const right = $(`team2${suffix}`);
+    [left.value, right.value] = [right.value, left.value];
+  }
+  for (const team of [1, 2]) {
+    const picker = $(`team${team}LogoFile`);
+    picker.value = "";
+    droppedFiles.delete(team);
+    const file = files[2 - team];
+    if (file) {
+      droppedFiles.set(team, file);
+      try {
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        picker.files = transfer.files;
+      } catch { /* The dropped-file map also supports read-only FileLists. */ }
+    }
+  }
+  defaultLogoOrder.reverse();
+  logoTeams.reverse();
+  swapped = !swapped;
+  closeEditor();
+  schedulePreview(0);
+}
+
+function bindApiEvents() {
+  $("yearSelect").addEventListener("change", changeSplit);
+  $("splitSelect").addEventListener("change", changeSplit);
+  $("seriesSearch").addEventListener("input", updateSeriesOptions);
+  $("divisionFilter").addEventListener("change", updateSeriesOptions);
+  $("streamedFilter").addEventListener("change", updateSeriesOptions);
+  $("completedSeries").addEventListener("change", () => chooseSeries($("completedSeries"), $("upcomingSeries")));
+  $("upcomingSeries").addEventListener("change", () => chooseSeries($("upcomingSeries"), $("completedSeries")));
+  $("reloadSeries").addEventListener("click", () => reloadSeries(true));
+  $("refreshResults").addEventListener("click", refreshResults);
+  $("swapTeams").addEventListener("click", swapTeams);
+  $("gameSelect").addEventListener("change", updateGameHeadline);
+
+}
 function bindEvents() {
+  bindApiEvents();
+  requireElement("previewBtn").addEventListener("click", refreshPreview);
   requireElement("exportMatchupBtn").addEventListener("click", () => exportGraphic("matchup"));
   requireElement("exportSpoilerBtn").addEventListener("click", () => exportGraphic("spoiler"));
   requireElement("exportResultsBtn").addEventListener("click", () => exportGraphic("results"));
+  requireElement("exportThumbnailBtn").addEventListener("click", () => exportGraphic("thumbnail"));
   requireElement("exportAllBtn").addEventListener("click", exportZip);
   requireElement("editPopover").addEventListener("submit", saveEditor);
   requireElement("popoverCancel").addEventListener("click", () => closeEditor(true));
   requireElement("editPopover").addEventListener("keydown", event => {
     if (event.key === "Escape") { event.preventDefault(); closeEditor(true); }
   });
-  // Clicking anywhere outside the popover dismisses it. No focus restore here:
-  // the user is already moving focus with the pointer.
   document.addEventListener("pointerdown", event => {
     const popover = requireElement("editPopover");
     if (!popover.hidden && !popover.contains(event.target)) closeEditor();
@@ -698,6 +1063,7 @@ function bindEvents() {
       schedulePreview();
     });
     input.addEventListener("change", () => {
+      if (/^team[12]Name$/.test(input.id)) autocompleteTeam(Number(input.id[4]));
       if (/^team[12]LogoFile$/.test(input.id)) {
         const team = Number(input.id[4]);
         droppedFiles.delete(team);
@@ -718,19 +1084,26 @@ function bindEvents() {
 async function init() {
   try {
     bindEvents();
+    void reloadSeries();
     rebuildHotspots();
     setStatus("Loading template…");
-    const response = await fetch(TEMPLATE_URL);
+    const [response, thumbnailResponse] = await Promise.all([fetch(TEMPLATE_URL), fetch(THUMBNAIL_URL)]);
     if (!response.ok) throw new Error(`Cannot load template.svg (HTTP ${response.status}). Serve the files over HTTP(S).`);
     templateSource = await response.text();
+    if (!thumbnailResponse.ok) throw new Error(`Cannot load thumbnail.svg (HTTP ${thumbnailResponse.status}).`);
+    thumbnailSource = await thumbnailResponse.text();
     if (!templateSource.includes("MATCHUP-SCREEN")) {
       throw new Error("template.svg does not appear to be The Archives Affinity template.");
     }
+    const original = parseSvg();
+    defaultLogos = [embeddedLogo(original, "AEON_Forge.png1"), embeddedLogo(original, "AEON_Aether.png")];
     setStatus("Loading Bebas Neue…");
     await Promise.all([
       document.fonts.load('54.167px "Bebas Neue"'),
       document.fonts.load('83.333px "Bebas Neue"'),
-      document.fonts.load('300px "Bebas Neue"')
+      document.fonts.load('300px "Bebas Neue"'),
+      document.fonts.load('900 49px "Arial Black"'),
+      document.fonts.load('700 26px Arial')
     ]);
     await document.fonts.ready;
     if (!document.fonts.check('54.167px "Bebas Neue"')) {

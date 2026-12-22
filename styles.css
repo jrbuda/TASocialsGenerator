@@ -198,6 +198,31 @@ button:disabled {
   flex: 0 1 700px;
 }
 
+.preview-stage.wide {
+  width: min(100%, 1100px);
+  flex-basis: 1100px;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.checkbox input {
+  width: auto;
+  margin: 0;
+}
+
+#apiStatus {
+  overflow-wrap: anywhere;
+}
+
+#logoWarning:empty {
+  display: none;
+}
+
 canvas {
   display: block;
   width: 100%;

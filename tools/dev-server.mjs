@@ -143,6 +143,15 @@ const server = http.createServer(async (req, res) => {
       send(res, 403, "The local logo proxy only allows the Archives host.\n");
       return;
     }
+    const upstreamPath = targetPath.slice(targetPath.indexOf("/"));
+    if (upstreamPath.startsWith("/api/") && !API_PATH.test(upstreamPath)) {
+      send(res, 404, "That upstream API path is not allowlisted by the dev proxy.\n");
+      return;
+    }
+    if (upstreamPath.startsWith("/api/") && !API_QUERY.test(url.search.slice(1))) {
+      send(res, 400, "That upstream API query is not allowlisted by the dev proxy.\n");
+      return;
+    }
     await proxy(res, `https://${targetPath}${url.search}`);
     return;
   }
