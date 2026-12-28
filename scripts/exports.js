@@ -1,4 +1,4 @@
-import { canvasBlob, renderGraphic } from "./render.js?v=9";
+import { canvasBlob, makeSvg, renderGraphic } from "./render.js?v=12";
 
 function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -15,14 +15,15 @@ function safeFilename(text) {
   return String(text).replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 45) || "team";
 }
 
-function filenamePrefix(data) {
+function filenamePrefix(data, includeTeams = true) {
   const context = [data.splitYear, data.splitText, data.division].filter(Boolean).map(safeFilename);
-  return [...context, `${safeFilename(data.team1.name)}_vs_${safeFilename(data.team2.name)}`].join("_");
+  if (includeTeams) context.push(`${safeFilename(data.team1.name)}_vs_${safeFilename(data.team2.name)}`);
+  return context.join("_");
 }
 
-function graphicFilename(data, artboard) {
+function graphicFilename(data, artboard, extension = "png") {
   const suffix = artboard.filenameSuffix?.(data) || "";
-  return `${filenamePrefix(data)}${suffix}_${artboard.filename}.png`;
+  return `${filenamePrefix(data, !artboard.matches)}${suffix}_${artboard.filename}.${extension}`;
 }
 
 async function graphicPng(data, graphic) {
@@ -33,6 +34,11 @@ export async function exportPng(data, graphic) {
   saveBlob(await graphicPng(data, graphic), graphicFilename(data, graphic));
 }
 
+export function exportSvg(data, graphic) {
+  const svg = makeSvg(data, graphic);
+  saveBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), graphicFilename(data, graphic, "svg"));
+}
+
 export async function exportZip(data, selected, reportProgress) {
   if (!window.JSZip) throw new Error("JSZip did not load. Check the script in index.html.");
   const zip = new window.JSZip();
@@ -41,5 +47,6 @@ export async function exportZip(data, selected, reportProgress) {
     zip.file(graphicFilename(data, graphic), await graphicPng(data, graphic));
   }
   reportProgress("Creating ZIP…");
-  saveBlob(await zip.generateAsync({ type: "blob" }), filenamePrefix(data) + "_graphics.zip");
+  const includeTeams = selected.some(graphic => graphic.fields.includes("team1Name"));
+  saveBlob(await zip.generateAsync({ type: "blob" }), filenamePrefix(data, includeTeams) + "_graphics.zip");
 }

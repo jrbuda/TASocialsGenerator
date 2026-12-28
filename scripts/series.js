@@ -1,5 +1,5 @@
-import { values, setField, setLogo, defaultLogos } from "./fields.js?v=9";
-import { logoUrl, getMatches, loadSeries, seriesKey, seriesOptions } from "./api.js?v=9";
+import { values, setField, setLogo, defaultLogos } from "./fields.js?v=12";
+import { logoUrl, getMatches, loadSeries, seriesKey, seriesOptions } from "./api.js?v=12";
 
 const $ = id => document.getElementById(id);
 let apiSeries = [];
@@ -73,26 +73,26 @@ function changeSplit() {
 }
 
 // The team each side's logo was last set up for.
-const logoTeams = ["AEON FORGE", "AEON AETHER"];
+const logoTeams = new Map();
 
 function setTeamFromApi(team, name) {
-  setField(`team${team}Name`, name);
-  logoTeams[team - 1] = name;
+  setField(team + "Name", name);
+  logoTeams.set(team, name);
   setLogo(team, logoUrl(name));
 }
 
 export function autocompleteTeam(team) {
-  const name = values[`team${team}Name`].trim();
-  const previous = logoTeams[team - 1];
+  const name = values[team + "Name"].trim();
+  const previous = logoTeams.get(team) || "";
   const match = apiTeams.find(item => item.toLowerCase() === name.toLowerCase());
   if (name.toLowerCase() === previous.toLowerCase()) {
-    if (match) setField(`team${team}Name`, match); // Same team: keep its logo.
+    if (match) setField(team + "Name", match); // Same team: keep its logo.
     return;
   }
-  logoTeams[team - 1] = name;
+  logoTeams.set(team, name);
   if (match) {
     setTeamFromApi(team, match);
-  } else if (values[`team${team}Logo`].url === logoUrl(previous)) {
+  } else if (values[team + "Logo"].url === logoUrl(previous)) {
     setLogo(team); // Drop the previous team's logo.
   }
 }
@@ -129,21 +129,50 @@ function setSeriesScores(series, setFormat = false) {
   if (setFormat && series.winner && wins) setField("seriesType", `BEST OF ${wins * 2 - 1}`);
 }
 
+export function configureSeriesTargets(selected) {
+  const select = $("seriesTarget");
+  const targets = [];
+  if (selected.some(graphic => graphic.fields.includes("team1Name"))) {
+    targets.push(["Single series", "team1,team2"]);
+  }
+  for (const graphic of selected) {
+    for (const match of graphic.matches || []) {
+      targets.push([match.title, match.teams.map(team => team.key).join(",")]);
+    }
+  }
+  const previous = select.value;
+  select.replaceChildren(...targets.map(([title, value]) => new Option(title, value)));
+  if (targets.some(([, value]) => value === previous)) select.value = previous;
+  $("seriesTargetField").hidden = targets.length < 2;
+  $("swapTeams").hidden = !selected.some(graphic => graphic.fields.includes("team1Name"));
+  $("refreshResults").hidden = !selected.some(graphic => graphic.fields.includes("team1Score"));
+}
+
 function chooseSeries(select, other) {
   const series = apiSeries.find(item => seriesKey(item) === select.value);
   ++resultRequest;
   selectedSeries = series || null;
-  $("refreshResults").disabled = !series;
+  const target = $("seriesTarget").value;
+  const bracket = target && target !== "team1,team2";
+  $("refreshResults").disabled = !series || Boolean(bracket);
   other.value = "";
-  updateGames("");
-  updateGameHeadline();
+  if (!bracket) {
+    updateGames("");
+    updateGameHeadline();
+  }
   $("selectedSeriesLabel").textContent = series ? `Selected: ${series.team1} vs ${series.team2}` : "No series selected";
   if (!series) return;
-  if (swapped) defaultLogos.reverse();
-  swapped = false;
-  setTeamFromApi(1, series.team1);
-  setTeamFromApi(2, series.team2);
-  setSeriesScores(series, true);
+  if (bracket) {
+    const [first, second] = target.split(",");
+    setTeamFromApi(first, series.team1);
+    setTeamFromApi(second, series.team2);
+  } else {
+    if (swapped) defaultLogos.reverse();
+    swapped = false;
+    setTeamFromApi("team1", series.team1);
+    setTeamFromApi("team2", series.team2);
+    setSeriesScores(series, true);
+  }
   setField("division", String(series.division));
   setField("splitText", String(series.split));
   setField("splitYear", String(series.year));
@@ -184,10 +213,12 @@ function swapTeams() {
     setField(`team2${suffix}`, left);
   }
   const left = values.team1Logo;
-  setLogo(1, values.team2Logo.url, values.team2Logo.file);
-  setLogo(2, left.url, left.file);
+  setLogo("team1", values.team2Logo.url, values.team2Logo.file);
+  setLogo("team2", left.url, left.file);
   defaultLogos.reverse();
-  logoTeams.reverse();
+  const first = logoTeams.get("team1");
+  logoTeams.set("team1", logoTeams.get("team2"));
+  logoTeams.set("team2", first);
   swapped = !swapped;
   closeEditor();
   schedulePreview(0);
@@ -195,6 +226,13 @@ function swapTeams() {
 
 export function bindSeries(events) {
   ({ schedulePreview, selectPreview, closeEditor } = events);
+  $("seriesTarget").addEventListener("change", () => {
+    $("completedSeries").value = "";
+    $("upcomingSeries").value = "";
+    $("selectedSeriesLabel").textContent = "No series selected";
+    $("refreshResults").disabled = true;
+    ++resultRequest;
+  });
   $("yearSelect").addEventListener("change", changeSplit);
   $("splitSelect").addEventListener("change", changeSplit);
   $("seriesSearch").addEventListener("input", updateSeriesOptions);

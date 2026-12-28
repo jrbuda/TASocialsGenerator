@@ -1,16 +1,16 @@
-import { getSvgGroup, globalLogoCentre, putLogo, splitTeamName, textWidth, transformToRoot } from "../../scripts/svg.js?v=9";
+import { getSvgGroup, globalLogoCentre, putLogo, splitTeamName, textWidth, transformToRoot } from "../../scripts/svg.js?v=12";
 
 export default {
-  id: "thumbnail", title: "Thumbnail",
-  template: "./graphics/thumbnail/thumbnail.svg",
+  id: "thumbnail", title: "YouTube Thumbnail",
+  template: new URL("./thumbnail.svg", import.meta.url).href,
   x: 0, width: 1920, height: 1080, filename: "thumbnail",
   filenameSuffix: data => data.gameNumber ? `_game-${data.gameNumber}` : "",
   fields: ["division", "splitText", "stageText", "team1Name", "team1Logo", "team2Name", "team2Logo", "gameSelect", "headline", "seriesType", "splitYear"],
   hotspots: [
     { type: "text", field: "headline", label: "Edit headline", x: 410, y: 85, w: 1100, h: 130 },
     { type: "text", field: "seriesType", label: "Edit series format", x: 1690, y: 65, w: 210, h: 150 },
-    { type: "logo", team: 1, label: "Change Team 1 logo", x: 295, y: 320, w: 390, h: 390 },
-    { type: "logo", team: 2, label: "Change Team 2 logo", x: 1235, y: 320, w: 390, h: 390 },
+    { type: "logo", team: "team1", label: "Change Team 1 logo", x: 295, y: 320, w: 390, h: 390 },
+    { type: "logo", team: "team2", label: "Change Team 2 logo", x: 1235, y: 320, w: 390, h: 390 },
     { type: "text", field: "team1Name", label: "Edit Team 1 name", x: 84, y: 756, w: 810, h: 199 },
     { type: "text", field: "team2Name", label: "Edit Team 2 name", x: 1026, y: 756, w: 810, h: 199 },
     { type: "text", fields: ["division", "stageText"], label: "Edit division and stage", x: 340, y: 986, w: 1240, h: 44 },

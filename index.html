@@ -13,11 +13,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-    <link rel="stylesheet" href="./styles/base.css?v=9">
-    <link rel="stylesheet" href="./styles/homepage.css?v=9">
-    <link rel="stylesheet" href="./styles/workspace.css?v=9">
-    <link rel="stylesheet" href="./styles/sidebar.css?v=9">
-    <link rel="stylesheet" href="./styles/editor.css?v=9">
+    <link rel="stylesheet" href="./styles/base.css?v=12">
+    <link rel="stylesheet" href="./styles/homepage.css?v=12">
+    <link rel="stylesheet" href="./styles/workspace.css?v=12">
+    <link rel="stylesheet" href="./styles/sidebar.css?v=12">
+    <link rel="stylesheet" href="./styles/editor.css?v=12">
 </head>
 <body>
     <main id="home" class="home">
@@ -39,6 +39,7 @@
             <div id="tabs" class="preview-tabs" role="group" aria-label="Choose a preview"></div>
             <div class="exports">
                 <button id="exportPng">Export PNG</button>
+                <button id="exportSvg">Export SVG</button>
                 <button id="exportAllBtn" class="primary">Export ZIP</button>
             </div>
         </header>
@@ -69,6 +70,10 @@
                         <select id="divisionFilter"><option value="">All divisions</option></select>
                     </div>
                     <label class="checkbox"><input id="streamedFilter" type="checkbox"> Streamed matches only</label>
+                    <div id="seriesTargetField" class="field" hidden>
+                        <label for="seriesTarget">Fill matchup</label>
+                        <select id="seriesTarget"></select>
+                    </div>
                     <div class="field">
                         <label for="completedSeries">Recently completed series</label>
                         <select id="completedSeries"><option value="">Choose completed series</option></select>
@@ -111,6 +116,6 @@
         </main>
     </div>
 
-    <script type="module" src="./scripts/app.js?v=9"></script>
+    <script type="module" src="./scripts/app.js?v=12"></script>
 </body>
 </html>

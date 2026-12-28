@@ -1,17 +1,19 @@
+import matchup from "../graphics/matchup/index.js?v=12";
 import { Canvg } from "https://cdn.jsdelivr.net/npm/canvg@4.0.3/+esm";
-import { parseSvg, embeddedLogo, normaliseFont } from "./svg.js?v=9";
+import { parseSvg, embeddedLogo, normaliseFont } from "./svg.js?v=12";
 
 const templates = new Map();
 
 export async function loadArtwork(graphics) {
-  const paths = new Set(graphics.map(graphic => graphic.template));
-  await Promise.all([...paths].map(async path => {
+  await Promise.all(graphics.map(async graphic => {
+    const path = graphic.template;
     const response = await fetch(path);
     if (!response.ok) throw new Error(`Cannot load ${path} (HTTP ${response.status}).`);
-    templates.set(path, parseSvg(await response.text()));
+    const svg = parseSvg(await response.text());
+    if (graphic.id !== "thumbnail") normaliseFont(svg);
+    templates.set(path, svg);
   }));
-  const original = templates.get("./graphics/shared/template.svg");
-  normaliseFont(original);
+  const original = templates.get(matchup.template);
   await document.fonts.load('54.167px "Bebas Neue"');
   await document.fonts.ready;
   if (!document.fonts.check('54.167px "Bebas Neue"')) {
@@ -20,12 +22,19 @@ export async function loadArtwork(graphics) {
   return [embeddedLogo(original, "AEON_Forge.png1"), embeddedLogo(original, "AEON_Aether.png")];
 }
 
-function makeSvg(data, graphic) {
+export function makeSvg(data, graphic) {
   const svg = templates.get(graphic.template).cloneNode(true);
   graphic.draw(svg, data, graphic);
+  // Drop embedded defaults that were replaced by a custom logo.
+  const usedImages = new Set([...svg.querySelectorAll("use")].map(use =>
+    use.getAttribute("href") || use.getAttributeNS("http://www.w3.org/1999/xlink", "href")
+  ));
+  for (const image of svg.querySelectorAll("defs image[id]")) {
+    if (!usedImages.has("#" + image.id)) image.remove();
+  }
   const root = svg.documentElement;
-  const {x, width, height} = graphic;
-  root.setAttribute("viewBox", `${x} 0 ${width} ${height}`);
+  const {width, height} = graphic;
+  root.setAttribute("viewBox", `0 0 ${width} ${height}`);
   root.setAttribute("width", String(width));
   root.setAttribute("height", String(height));
   root.setAttribute("preserveAspectRatio", "xMidYMid meet");
@@ -45,6 +54,8 @@ async function renderSvg(svg, canvas) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const renderer = Canvg.fromString(ctx, svg);
   try {
+    // The app sizes the backing canvas. Keep Canvg from setting inline pixel
+    // dimensions that override the responsive homepage card styles.
     await renderer.render({ ignoreDimensions: true });
   } finally {
     renderer.stop();

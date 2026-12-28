@@ -1,16 +1,16 @@
-import { setTeamName, setDivision, setSplit } from "../shared/social.js?v=9";
-import { centreText, putLogo } from "../../scripts/svg.js?v=9";
+import { setTeamName, setDivision, setSplit } from "../shared/social.js?v=12";
+import { centreText, putLogo } from "../../scripts/svg.js?v=12";
 
 export default {
   id: "results", title: "Results",
-  template: "./graphics/shared/template.svg",
-  x: 2148, width: 1024, height: 1024, filename: "results",
+  template: new URL("./results.svg", import.meta.url).href,
+  x: 0, width: 1024, height: 1024, filename: "results",
   layers: { division: "DIVISION1", split: "SPLIT" },
   filenameSuffix: data => `_${data.team1.score}-${data.team2.score}`,
   fields: ["division", "splitText", "team1Name", "team1Logo", "team1Score", "team2Name", "team2Logo", "team2Score"],
   hotspots: [
     { type: "text", field: "splitText", label: "Edit split", x: 30, y: 103, w: 355, h: 124 },
-    { type: "logo", team: winnerIndex, label: "Change winning team logo", x: 341, y: 275, w: 342, h: 340 },
+    { type: "logo", team: values => `team${winnerIndex(values)}`, label: "Change winning team logo", x: 341, y: 275, w: 342, h: 340 },
     { type: "text", fields: values => [`team${winnerIndex(values)}Name`], label: "Edit winning team name", x: 286, y: 612, w: 451, h: 135 },
     { type: "text", fields: ["team1Score", "team2Score"], label: "Edit final scores", x: 260, y: 760, w: 506, h: 230 },
     { type: "text", field: "division", label: "Edit division", x: 639, y: 103, w: 355, h: 124 }

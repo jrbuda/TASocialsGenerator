@@ -1,6 +1,6 @@
-import { labels, textInput, values, setField, setLogo } from "./fields.js?v=9";
-import { autocompleteTeam } from "./series.js?v=9";
-import { droppedImageUrl, isImageFile } from "./logos.js?v=9";
+import { labels, textInput, values, setField, setLogo } from "./fields.js?v=12";
+import { autocompleteTeam } from "./series.js?v=12";
+import { droppedImageUrl, isImageFile } from "./logos.js?v=12";
 
 const popover = document.getElementById("editPopover");
 const inputs = document.getElementById("popoverInputs");
@@ -37,7 +37,7 @@ export function bindEditor(changed) {
       const key = input.dataset.fieldKey;
       if (values[key] === input.value) continue;
       setField(key, input.value);
-      if (key.endsWith("Name")) autocompleteTeam(Number(key[4]));
+      if (key.endsWith("Name")) autocompleteTeam(key.slice(0, -4));
     }
     closeEditor(true);
     changed();
@@ -94,7 +94,7 @@ export function buildHotspots(graphic, changed, reportError) {
     button.style.height = `${spot.h / graphic.height * 100}%`;
     if (spot.type === "logo") {
       const team = () => typeof spot.team === "function" ? spot.team(values) : spot.team;
-      button.onclick = () => document.getElementById(`${graphic.id}-team${team()}LogoFile`).click();
+      button.onclick = () => document.getElementById(`${graphic.id}-${team()}LogoFile`).click();
       installLogoDrop(button, team, changed, reportError);
     } else {
       button.onclick = () => {

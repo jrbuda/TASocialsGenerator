@@ -1,4 +1,5 @@
-import { getTeamLogo } from "./logos.js?v=9";
+import { getTeamLogo } from "./logos.js?v=12";
+import { graphics } from "../graphics/index.js?v=12";
 
 export const labels = {
   division: "Division", splitText: "Split", stageText: "Stage",
@@ -18,6 +19,14 @@ export const values = {
   team1Logo: { url: "", file: null }, team2Logo: { url: "", file: null }
 };
 
+for (const graphic of graphics) {
+  Object.assign(labels, graphic.labels);
+  Object.assign(values, graphic.defaults);
+  for (const key of graphic.fields) {
+    if (key.endsWith("Logo") && !values[key]) values[key] = { url: "", file: null };
+  }
+}
+
 export function setField(key, value) {
   values[key] = value;
   for (const input of document.querySelectorAll(`[data-field="${key}"]`)) {
@@ -26,7 +35,7 @@ export function setField(key, value) {
 }
 
 export function setLogo(team, url = "", file = null) {
-  const key = `team${team}Logo`;
+  const key = team + "Logo";
   values[key] = { url, file };
   for (const group of document.querySelectorAll(`[data-logo="${key}"]`)) {
     const input = group.querySelector('input[type="url"]');
@@ -49,11 +58,17 @@ export function textInput(key, id) {
     input.required = true;
   }
   if (key.endsWith("Name")) input.setAttribute("list", "teamNames");
+  if (key.endsWith("Seed")) {
+    input.type = "number";
+    input.min = "1";
+    input.step = "1";
+    input.required = true;
+  }
   return input;
 }
 
 function logoControls(group, key, id, changed) {
-  const team = Number(key[4]);
+  const team = key.slice(0, -4);
   group.dataset.logo = key;
   group.innerHTML = `
     <label for="${id}Url">${labels[key]} URL</label>
@@ -75,6 +90,10 @@ function logoControls(group, key, id, changed) {
     setLogo(team);
     changed();
   };
+  const { url: currentUrl, file: currentFile } = values[key];
+  url.value = currentUrl;
+  group.querySelector("output").textContent = currentFile?.name || "";
+  group.querySelector("button").hidden = !currentFile;
 }
 
 export function buildSections(selected, changed, autocompleteTeam) {
@@ -106,7 +125,7 @@ export function buildSections(selected, changed, autocompleteTeam) {
             changed();
           });
           if (key.endsWith("Name")) input.addEventListener("change", () => {
-            autocompleteTeam(Number(key[4]));
+            autocompleteTeam(key.slice(0, -4));
             changed();
           });
           group.append(input);
@@ -117,14 +136,10 @@ export function buildSections(selected, changed, autocompleteTeam) {
     }
     host.append(section);
   }
-  for (const team of [1, 2]) {
-    const { url, file } = values[`team${team}Logo`];
-    setLogo(team, url, file);
-  }
 }
 
 export function snapshot() {
-  const text = (key, fallback = "") => values[key].trim() || fallback;
+  const text = (key, fallback = "") => values[key]?.trim() || fallback;
   const team = index => ({
     name: text(`team${index}Name`, `TEAM ${index}`),
     score: Number(text(`team${index}Score`, "NaN")),
@@ -132,26 +147,44 @@ export function snapshot() {
     file: values[`team${index}Logo`].file,
     url: values[`team${index}Logo`].url.trim()
   });
-  return {
+  const data = {
     division: text("division", "DIVISION"), stageText: text("stageText", "Swiss Stage"),
     splitText: text("splitText", "FALL SPLIT"), splitYear: text("splitYear"),
     headline: text("headline", "HIGHLIGHTS"), seriesType: text("seriesType", "BEST OF 5"),
     gameNumber: document.getElementById("gameSelect")?.selectedIndex || 0,
     team1: team(1), team2: team(2), warnings: []
   };
+  for (const [field, logo] of Object.entries(values)) {
+    if (!field.endsWith("Logo")) continue;
+    const key = field.slice(0, -4);
+    if (data[key]) continue;
+    data[key] = {
+      name: text(key + "Name"),
+      seed: values[key + "Seed"],
+      file: logo.file,
+      url: logo.url.trim()
+    };
+  }
+  return data;
 }
 
-export async function collectData(graphics) {
+export async function collectData(selected) {
   const data = snapshot();
-  const fields = new Set(graphics.flatMap(graphic => graphic.fields));
-  await Promise.all([1, 2].map(async index => {
-    const team = data[`team${index}`];
-    if (fields.has(`team${index}Score`) && (!Number.isSafeInteger(team.score) || team.score < 0)) {
+  const fields = new Set(selected.flatMap(graphic => graphic.fields));
+  for (const key of fields) {
+    if (key.endsWith("Seed") && (!Number.isSafeInteger(Number(values[key])) || Number(values[key]) < 1)) {
+      throw new Error("Seeds must be positive whole numbers.");
+    }
+    if (!key.endsWith("Score")) continue;
+    const { score } = data[key.slice(0, -5)];
+    if (!Number.isSafeInteger(score) || score < 0) {
       throw new Error("Scores must be non-negative whole numbers.");
     }
-    if (fields.has(`team${index}Logo`)) {
-      team.logo = await getTeamLogo(index, team, data.warnings);
-    }
+  }
+  const logos = [...fields].filter(key => key.endsWith("Logo"));
+  await Promise.all(logos.map(async key => {
+    const team = data[key.slice(0, -4)];
+    team.logo = await getTeamLogo(labels[key], team, data.warnings);
   }));
   return data;
 }

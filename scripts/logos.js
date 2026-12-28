@@ -83,7 +83,7 @@ async function logoFromUrl(url) {
   }
 }
 
-export async function getTeamLogo(index, team, warnings) {
+export async function getTeamLogo(label, team, warnings) {
   const { file, url, fallback } = team;
   if (file) return readFile(file);
   if (url) {
@@ -92,7 +92,7 @@ export async function getTeamLogo(index, team, warnings) {
     } catch (error) {
       const original = new URL(url, location.href);
       if (original.origin !== "https://thearchiveslol.com" || !original.pathname.startsWith("/icons/")) throw error;
-      warnings.push(`Team ${index} logo unavailable. Using a placeholder; upload a replacement.`);
+      warnings.push(`${label} unavailable. Using a placeholder; upload a replacement.`);
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 300;
       const context = canvas.getContext("2d");
