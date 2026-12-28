@@ -51,18 +51,23 @@ remains available in the dev server for comparison.
 
 Use Chrome or Edge DevTools and watch the Console and Network tabs.
 
+The [original cropping issue](homepage-before.png) shows only the upper-left
+corner of each graphic. Check that each card shows the whole design with a
+margin around it and that the thumbnail keeps its 16:9 proportions.
+
 | Area | Try this | Expected |
 | --- | --- | --- |
-| Boot | Open the dev-server URL | Four artwork cards appear. Select all and continue to see four preview tabs and sections. |
+| Boot | Open the dev-server URL | All seven cards show the full artwork, including the wide thumbnail. Check desktop and narrow widths. Select all and continue to see seven preview tabs and sections. |
 | Selection | Choose only Spoiler Warning, then change graphics and add Thumbnail | Only chosen tabs and sections appear. The sidebar can be hidden and each section collapsed. |
 | Shared fields | Edit division in one section and stage on a hotspot | Other sections show the new values. Reopening the chooser preserves edits. |
-| API | Click "Reload lists" | Series and teams populate; network calls are same-origin `/logo-proxy/thearchiveslol.com/...`; no CORS errors |
-| Series | Select a completed series | Team names, logos, scores, division, split, and year populate all previews |
+| API | Watch Network on the homepage, then continue to the workspace and click "Reload lists" | Series and team requests start on page load through `/logo-proxy/thearchiveslol.com/...`. Entering the workspace reuses the lists. Reload lists requests fresh data. |
+| Series | Choose "Single series" and select a completed series | Team names, logos, scores, division, split, and year populate the applicable fields. Playoff team slots stay independent. |
 | Filters | Search, filter by division, toggle "Streamed matches only" | Completed and upcoming lists both narrow correctly |
 | Refresh | Change a team order with "Swap teams", then click "Refresh results" | Scores update; team order/edit state is preserved |
 | Games | Select an individual game | Thumbnail opens; headline becomes the game headline; export filename gets `_game-N` |
+| Playoffs | Select a bracket match in "Fill matchup" and choose a series. Edit a seed and upload a champion logo. | The chosen pair fills in. Other matches keep their teams. The champion logo appears in both brackets. |
 | Uploads | Upload/drop a logo and edit a text hotspot | Changes apply to preview and exports |
-| Exports | Export PNG for each preview and "Export all 4 as ZIP" | 1024×1024 for the three social graphics, 1920×1080 for the thumbnail; ZIP contains all four. A subset ZIP contains only the chosen graphics. |
+| Exports | Export PNG and SVG for each preview and "Export all 7 as ZIP" | 1024×1024 for six social graphics, 1920×1080 for the thumbnail. The ZIP contains seven PNGs. Each SVG opens independently with the edited text and embedded logos. A subset ZIP contains only the chosen graphics. |
 
 If filters or selections drop the current series from the list, check that the selected
 series label and "Refresh results" still agree.
@@ -79,7 +84,8 @@ non-bye matches.
 - **Inline editor:** confirm Apply/Cancel/Escape return focus to the opening
   hotspot and clicking outside dismisses the editor.
 - **Stage label fallback:** temporarily rename the "Swiss Stage" text in a test
-  copy of the template and confirm the matchup and spoiler labels still render.
+  copy of `graphics/matchup/matchup.svg` and `graphics/spoiler/spoiler.svg` and
+  confirm the matchup and spoiler labels still render.
 
 ## Production notes
 
@@ -89,8 +95,8 @@ not part of this repository. Before deploy:
 
 1. **API route:** verify production's existing `/logo-proxy/thearchiveslol.com/...`
    route permits the API GET paths and query strings used by the app.
-2. **New assets:** publish the complete set of root-level JavaScript modules
-   in the [README](../README.md#layout), including `api.js`, and both SVG templates.
+2. **New assets:** publish `index.html` and recursively copy `assets/`, `styles/`,
+   `scripts/` and `graphics/` as described in the [README](../README.md#layout).
 
 After those are addressed, do one smoke test on the real staging/production URL.
 
@@ -103,4 +109,4 @@ optional and not required for day-to-day work.
 ## Report back
 
 Include the commit tested, browser/version, what passed or failed, and any console/network
-errors. Screenshots of the four previews and one exported ZIP are enough for visual review.
+errors. Screenshots of the seven previews and one exported ZIP are enough for visual review.

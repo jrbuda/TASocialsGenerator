@@ -1,14 +1,19 @@
 # The Archives — Social Graphic Generator
 
-Single-page tool that produces **matchup**, **spoiler warning**, **results** and
-**YouTube thumbnail** graphics. Choose one or more graphics on the homepage,
-then select an Archives series or enter the details manually. The sidebar shows
-a collapsible section for each selected graphic. Editing a shared field in any
-section updates all its copies, including edits made directly on the preview.
+Choose one or more graphics on the homepage, then select an Archives series
+or enter the details manually. The sidebar shows a collapsible section for
+each selected graphic. Edits to shared fields update all their copies.
 
-Use **Change graphics** to adjust the selection and keep your edits. **Export PNG**
-downloads the active preview. The ZIP contains only the selected graphics.
-Social graphics are 1024 × 1024 and thumbnails are 1920 × 1080.
+Matchup, spoiler warning, results and the YouTube thumbnail use the single
+series. Quarterfinals, semifinals and finals have separate team slots.
+Use **Fill matchup** to choose a playoff match before selecting its series.
+The quarterfinal and semifinal seed fields are editable. You can add logos
+to the finalist and champion boxes, with a shared champion logo across both
+brackets. The finals template includes the grand final and consolation match.
+
+**Change graphics** preserves your edits. **Export PNG** and **Export SVG**
+download the active graphic. The ZIP contains one PNG per selected graphic.
+The six social graphics are 1024 × 1024 and the thumbnail is 1920 × 1080.
 
 The browser uses the existing same-origin proxy for Archives requests.
 
@@ -19,7 +24,7 @@ here. Nothing needed to run or develop the app lives outside this repo.
 ## Running it locally
 
 It must be served over HTTP; opening `index.html` from disk will not work because
-the app `fetch()`es `template.svg` and the browser blocks that on `file://`.
+the app fetches the SVG templates and the browser blocks that on `file://`.
 
 ```bash
 node tools/dev-server.mjs
@@ -32,14 +37,9 @@ the proxy. See [the local test guide](docs/pr-2-production-parity-test-plan.md).
 
 ## How it works
 
-`template.svg` is one artboard strip, 1024 px wide per graphic:
-
-| Artboard | x offset | Exported as |
-| --- | --- | --- |
-| matchup | 0 | `<teams>_matchup.png` |
-| spoiler warning | 1074 | `<teams>_spoiler-warning.png` |
-| results | 2148 | `<teams>_results.png` |
-| thumbnail (separate SVG) | 0 | `<teams>_thumbnail.png` |
+Each graphic loads its own SVG from its folder. The original Affinity
+strip in `graphics/shared/template.svg` is the source for the standalone
+matchup, spoiler and results templates.
 
 The homepage renders each card from the same artwork and drawing code as the
 editor. The app parses each template once and clones it for each render.
@@ -71,48 +71,58 @@ is a hosting decision, deliberately allowlisted rather than open.
 ## Layout
 
 ```
-index.html            homepage and workspace markup
-styles.css            layout and controls
-app.js                navigation, preview scheduling and export actions
-homepage.js           graphic selection and sample previews
-graphics.js           ordered list of available graphics
-matchup.js            matchup fields, hotspots and artwork
-spoiler.js            spoiler warning fields, hotspots and artwork
-results.js            results fields, hotspots and artwork
-thumbnail.js          thumbnail fields, hotspots and artwork
-fields.js             shared values, sidebar controls and render snapshots
-editor.js             hotspot buttons, inline editing and drop targets
-series.js             series selection, autocomplete, game selection and refresh
-api.js                Archives API requests, caching and series filtering
-logos.js              image loading, proxy fallback and placeholders
-social.js             shared social artwork labels
-svg.js                SVG transforms, text sizing and logo placement
-render.js             template loading and canvas rendering
-exports.js            filenames, PNG downloads and ZIP packaging
-template.svg          source artwork: three 1024x1024 artboards side by side
-thumbnail.svg         source artwork: 1920x1080 thumbnail
-favicon.ico           tab icon, 16/32/48/64, shared with our other tools
-apple-touch-icon.png  180px iOS home-screen icon
+index.html                        homepage and workspace markup
+assets/                           favicon and shared Archives icon
+styles/base.css                   common controls and typography
+styles/homepage.css               graphic selection and preview cards
+styles/workspace.css              layout, toolbar and preview tabs
+styles/sidebar.css                settings, series controls and uploads
+styles/editor.css                 preview canvas, hotspots and inline editor
+scripts/app.js                    navigation, preview scheduling and export actions
+scripts/homepage.js               graphic selection and sample previews
+scripts/fields.js                 shared values, sidebar controls and render snapshots
+scripts/editor.js                 hotspot buttons, inline editing and drop targets
+scripts/series.js                 series selection, autocomplete, games and refresh
+scripts/api.js                    Archives API requests, caching and filtering
+scripts/logos.js                  image loading, proxy fallback and placeholders
+scripts/svg.js                    SVG transforms, text sizing and logo placement
+scripts/render.js                 template loading and canvas rendering
+scripts/exports.js                filenames, PNG downloads and ZIP packaging
+graphics/index.js                 ordered list of available graphics
+graphics/matchup/index.js         matchup fields, hotspots and artwork
+graphics/matchup/matchup.svg      standalone matchup artwork
+graphics/spoiler/index.js         spoiler warning fields, hotspots and artwork
+graphics/spoiler/spoiler.svg      standalone spoiler warning artwork
+graphics/results/index.js         results fields, hotspots and artwork
+graphics/results/results.svg      standalone results artwork
+graphics/thumbnail/index.js       thumbnail fields, hotspots and artwork
+graphics/thumbnail/thumbnail.svg  1920x1080 thumbnail source
+graphics/quarters/                quarterfinal bracket and SVG
+graphics/semis/                   semifinal bracket and SVG
+graphics/finals/                  grand final and consolation match and SVG
+graphics/shared/playoffs.js       common playoff controls and artwork
+graphics/shared/social.js         shared social artwork labels
+graphics/shared/template.svg      original Affinity artboard strip
 ```
 
 A clone can be served from its root as-is.
 
-The stylesheet and module URLs use a `?v=7` cache key. **Bump the version
+The stylesheet and module URLs use a `?v=12` cache key. **Bump the version
 in the HTML and module imports whenever you change the scripts or stylesheet.**
 Cloudflare holds these for four hours on our host, and a browser hard-refresh does not
 bypass the edge copy.
 
 ## Editing the artwork
 
-`template.svg` is the design source, exported from Affinity — 3.5 MB, with six
-embedded base64 images. Keep the artboard order and the 1024 px widths, and keep
-the group ids the script looks up; the positions themselves are free because
-everything is measured at render time.
+`graphics/shared/template.svg` is the design source, exported from Affinity — 3.5 MB, with six
+embedded base64 images. Keep the group IDs and 1024 px dimensions when replacing an individual
+artboard. The playoff templates use the original text positions to locate
+team names and seeds.
 
 Each graphic module defines its own fixed hotspot rectangles in artwork pixels.
 Re-measure them when a template re-export moves text or logos. To add a graphic,
 define its fields, artwork dimensions, hotspots and draw function in its own
-module and register it in `graphics.js`. The homepage, sidebar, tabs and exports
+module and register it in `graphics/index.js`. The homepage, sidebar, tabs and exports
 use this registration.
 
 The thumbnail template has its own fixed hotspot rectangles and SVG layer IDs.
@@ -122,17 +132,16 @@ and thumbnail.
 
 ## Deployment
 
-Publish `index.html`, `styles.css`, **all root-level JavaScript modules listed
-above**, `template.svg`, `thumbnail.svg`, `favicon.ico` and `apple-touch-icon.png`.
-Update the hosting repository's staging list (for example `deploy/push.ps1`)
-to include every imported module at its original path.
+Publish `index.html` and the complete `assets/`, `styles/`, `scripts/` and
+`graphics/` directories. The hosting repository's staging script (for example
+`deploy/push.ps1`) must copy these directories recursively and preserve their paths.
 The existing `/logo-proxy/thearchiveslol.com/...` route must allow the Archives
 API GET requests as well as icons. Hosting configuration is maintained separately.
 
 ## Contributing
 
-Fork, branch, and open a pull request against `main`. Check all four previews,
-a subset export and a single PNG using the [local test guide](docs/pr-2-production-parity-test-plan.md).
+Fork, branch, and open a pull request against `main`. Check all seven previews,
+a subset ZIP and individual PNG and SVG exports using the [local test guide](docs/pr-2-production-parity-test-plan.md).
 
 ## Credits
 
