@@ -1,6 +1,6 @@
-import { graphics } from "./graphics.js?v=7";
-import { renderGraphic } from "./render.js?v=7";
-import { snapshot } from "./fields.js?v=7";
+import { graphics } from "../graphics/index.js?v=8";
+import { renderGraphic } from "./render.js?v=8";
+import { snapshot } from "./fields.js?v=8";
 
 const form = document.getElementById("selection");
 const choices = document.getElementById("choices");

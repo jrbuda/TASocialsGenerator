@@ -1,8 +1,8 @@
-import { setDivision, setSplit, setStage } from "./social.js?v=7";
+import { setDivision, setSplit, setStage } from "./shared/social.js?v=8";
 
 export default {
   id: "spoiler", title: "Spoiler Warning",
-  template: "./template.svg",
+  template: "./graphics/shared/template.svg",
   x: 1074, width: 1024, height: 1024, filename: "spoiler-warning",
   layers: { division: "DIVISION3", split: "SPLIT1", stage: "SERIES-INFO" },
   fields: ["division", "splitText", "stageText"],

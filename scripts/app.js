@@ -1,10 +1,10 @@
-import { graphics } from "./graphics.js?v=7";
-import { setupHomepage } from "./homepage.js?v=7";
-import { loadArtwork, renderGraphic } from "./render.js?v=7";
-import { buildSections, collectData, defaultLogos } from "./fields.js?v=7";
-import { bindSeries, autocompleteTeam, updateGames } from "./series.js?v=7";
-import { bindEditor, buildHotspots, closeEditor } from "./editor.js?v=7";
-import { exportPng, exportZip } from "./exports.js?v=7";
+import { graphics } from "../graphics/index.js?v=8";
+import { setupHomepage } from "./homepage.js?v=8";
+import { loadArtwork, renderGraphic } from "./render.js?v=8";
+import { buildSections, collectData, defaultLogos } from "./fields.js?v=8";
+import { bindSeries, autocompleteTeam, updateGames } from "./series.js?v=8";
+import { bindEditor, buildHotspots, closeEditor } from "./editor.js?v=8";
+import { exportPng, exportZip } from "./exports.js?v=8";
 
 const $ = id => document.getElementById(id);
 let selected = [];

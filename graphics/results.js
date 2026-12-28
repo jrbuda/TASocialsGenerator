@@ -1,9 +1,9 @@
-import { setTeamName, setDivision, setSplit } from "./social.js?v=7";
-import { centreText, putLogo } from "./svg.js?v=7";
+import { setTeamName, setDivision, setSplit } from "./shared/social.js?v=8";
+import { centreText, putLogo } from "../scripts/svg.js?v=8";
 
 export default {
   id: "results", title: "Results",
-  template: "./template.svg",
+  template: "./graphics/shared/template.svg",
   x: 2148, width: 1024, height: 1024, filename: "results",
   layers: { division: "DIVISION1", split: "SPLIT" },
   filenameSuffix: data => `_${data.team1.score}-${data.team2.score}`,

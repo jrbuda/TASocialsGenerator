@@ -1,8 +1,8 @@
-import { getSvgGroup, globalLogoCentre, putLogo, splitTeamName, textWidth, transformToRoot } from "./svg.js?v=7";
+import { getSvgGroup, globalLogoCentre, putLogo, splitTeamName, textWidth, transformToRoot } from "../scripts/svg.js?v=8";
 
 export default {
   id: "thumbnail", title: "Thumbnail",
-  template: "./thumbnail.svg",
+  template: "./graphics/thumbnail/thumbnail.svg",
   x: 0, width: 1920, height: 1080, filename: "thumbnail",
   filenameSuffix: data => data.gameNumber ? `_game-${data.gameNumber}` : "",
   fields: ["division", "splitText", "stageText", "team1Name", "team1Logo", "team2Name", "team2Logo", "gameSelect", "headline", "seriesType", "splitYear"],

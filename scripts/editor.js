@@ -1,6 +1,6 @@
-import { labels, textInput, values, setField, setLogo } from "./fields.js?v=7";
-import { autocompleteTeam } from "./series.js?v=7";
-import { droppedImageUrl, isImageFile } from "./logos.js?v=7";
+import { labels, textInput, values, setField, setLogo } from "./fields.js?v=8";
+import { autocompleteTeam } from "./series.js?v=8";
+import { droppedImageUrl, isImageFile } from "./logos.js?v=8";
 
 const popover = document.getElementById("editPopover");
 const inputs = document.getElementById("popoverInputs");

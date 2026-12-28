@@ -1,5 +1,5 @@
 import { Canvg } from "https://cdn.jsdelivr.net/npm/canvg@4.0.3/+esm";
-import { parseSvg, embeddedLogo, normaliseFont } from "./svg.js?v=7";
+import { parseSvg, embeddedLogo, normaliseFont } from "./svg.js?v=8";
 
 const templates = new Map();
 
@@ -10,7 +10,7 @@ export async function loadArtwork(graphics) {
     if (!response.ok) throw new Error(`Cannot load ${path} (HTTP ${response.status}).`);
     templates.set(path, parseSvg(await response.text()));
   }));
-  const original = templates.get("./template.svg");
+  const original = templates.get("./graphics/shared/template.svg");
   normaliseFont(original);
   await document.fonts.load('54.167px "Bebas Neue"');
   await document.fonts.ready;

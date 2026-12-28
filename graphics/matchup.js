@@ -1,9 +1,9 @@
-import { setTeamName, setDivision, setSplit, setStage } from "./social.js?v=7";
-import { putLogo } from "./svg.js?v=7";
+import { setTeamName, setDivision, setSplit, setStage } from "./shared/social.js?v=8";
+import { putLogo } from "../scripts/svg.js?v=8";
 
 export default {
   id: "matchup", title: "Matchup",
-  template: "./template.svg",
+  template: "./graphics/shared/template.svg",
   x: 0, width: 1024, height: 1024, filename: "matchup",
   layers: { division: "DIVISION5", split: "SPLIT2", stage: "SERIES-INFO1" },
   fields: ["division", "splitText", "stageText", "team1Name", "team1Logo", "team2Name", "team2Logo"],

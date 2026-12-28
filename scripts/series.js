@@ -1,5 +1,5 @@
-import { values, setField, setLogo, defaultLogos } from "./fields.js?v=7";
-import { logoUrl, getMatches, loadSeries, seriesKey, seriesOptions } from "./api.js?v=7";
+import { values, setField, setLogo, defaultLogos } from "./fields.js?v=8";
+import { logoUrl, getMatches, loadSeries, seriesKey, seriesOptions } from "./api.js?v=8";
 
 const $ = id => document.getElementById(id);
 let apiSeries = [];

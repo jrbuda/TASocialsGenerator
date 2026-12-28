@@ -1,4 +1,4 @@
-import { centreText, getSvgGroup, getSvgText, globalLogoCentre } from "./svg.js?v=7";
+import { centreText, getSvgGroup, getSvgText, globalLogoCentre } from "../../scripts/svg.js?v=8";
 
 export function setTeamName(svg, nameGroup, logoGroup, name) {
   centreText(getSvgText(svg, nameGroup), name.toUpperCase(), globalLogoCentre(svg, logoGroup), 405, true);
