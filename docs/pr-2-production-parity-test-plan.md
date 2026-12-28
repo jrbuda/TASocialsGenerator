@@ -53,14 +53,16 @@ Use Chrome or Edge DevTools and watch the Console and Network tabs.
 
 | Area | Try this | Expected |
 | --- | --- | --- |
-| Boot | Open the dev-server URL | Page loads; four preview tabs are visible; no console errors |
+| Boot | Open the dev-server URL | Four artwork cards appear. Select all and continue to see four preview tabs and sections. |
+| Selection | Choose only Spoiler Warning, then change graphics and add Thumbnail | Only chosen tabs and sections appear. The sidebar can be hidden and each section collapsed. |
+| Shared fields | Edit division in one section and stage on a hotspot | Other sections show the new values. Reopening the chooser preserves edits. |
 | API | Click "Reload lists" | Series and teams populate; network calls are same-origin `/logo-proxy/thearchiveslol.com/...`; no CORS errors |
 | Series | Select a completed series | Team names, logos, scores, division, split, and year populate all previews |
 | Filters | Search, filter by division, toggle "Streamed matches only" | Completed and upcoming lists both narrow correctly |
 | Refresh | Change a team order with "Swap teams", then click "Refresh results" | Scores update; team order/edit state is preserved |
 | Games | Select an individual game | Thumbnail opens; headline becomes the game headline; export filename gets `_game-N` |
 | Uploads | Upload/drop a logo and edit a text hotspot | Changes apply to preview and exports |
-| Exports | Export each graphic and "Export all 4 as ZIP" | 1024×1024 for the three social graphics, 1920×1080 for the thumbnail; ZIP contains all four |
+| Exports | Export PNG for each preview and "Export all 4 as ZIP" | 1024×1024 for the three social graphics, 1920×1080 for the thumbnail; ZIP contains all four. A subset ZIP contains only the chosen graphics. |
 
 If filters or selections drop the current series from the list, check that the selected
 series label and "Refresh results" still agree.
@@ -71,9 +73,9 @@ non-bye matches.
 
 ## Regression checks
 
-- **Missing icon:** `BLIGHT: Ascendant` (current Fall Split Krug) maps to
-  `/icons/BLIGHT_Ascendant.png`, which returns 404. Select one of those series and
-  confirm that previews and exports use a placeholder and display the warning.
+- **Missing icon:** `BLIGHT: Ascendant` uses `/icons/BLIGHT__Ascendant.png`.
+  To force a 404, enter a nonexistent Archives icon URL in a team logo field.
+  Confirm that previews and exports use a placeholder and display the warning.
 - **Inline editor:** confirm Apply/Cancel/Escape return focus to the opening
   hotspot and clicking outside dismisses the editor.
 - **Stage label fallback:** temporarily rename the "Swiss Stage" text in a test
@@ -87,8 +89,8 @@ not part of this repository. Before deploy:
 
 1. **API route:** verify production's existing `/logo-proxy/thearchiveslol.com/...`
    route permits the API GET paths and query strings used by the app.
-2. **New assets:** the deployment process needs to publish `api.js` and `thumbnail.svg`
-   along with the existing app files.
+2. **New assets:** publish the complete set of root-level JavaScript modules
+   in the [README](../README.md#layout), including `api.js`, and both SVG templates.
 
 After those are addressed, do one smoke test on the real staging/production URL.
 

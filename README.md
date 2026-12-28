@@ -1,14 +1,16 @@
 # The Archives — Social Graphic Generator
 
 Single-page tool that produces **matchup**, **spoiler warning**, **results** and
-**YouTube thumbnail** graphics. Select an Archives series (the latest split is
-shown first; earlier ones can be picked) or enter the details manually. Export individual PNGs or all four as a ZIP. The social graphics are
-1024 × 1024 and the thumbnail is 1920 × 1080.
+**YouTube thumbnail** graphics. Choose one or more graphics on the homepage,
+then select an Archives series or enter the details manually. The sidebar shows
+a collapsible section for each selected graphic. Editing a shared field in any
+section updates all its copies, including edits made directly on the preview.
 
-Everything happens in the browser. There is no server-side code, no database and
-no API keys. The app uses `index.html`, `styles.css`, `app.js`, `api.js`, and
-the artwork in `template.svg` and `thumbnail.svg`. The Archives API is accessed
-through the existing same-origin server proxy.
+Use **Change graphics** to adjust the selection and keep your edits. **Export PNG**
+downloads the active preview. The ZIP contains only the selected graphics.
+Social graphics are 1024 × 1024 and thumbnails are 1920 × 1080.
+
+The browser uses the existing same-origin proxy for Archives requests.
 
 This repository holds the app only. Hosting is maintained separately by the
 maintainer; changes arrive as pull requests, get reviewed, and are deployed from
@@ -39,23 +41,11 @@ the proxy. See [the local test guide](docs/pr-2-production-parity-test-plan.md).
 | results | 2148 | `<teams>_results.png` |
 | thumbnail (separate SVG) | 0 | `<teams>_thumbnail.png` |
 
-At load, `template.svg` is fetched as text and parsed with `DOMParser`. For each
-render, the app:
-
-1. clones the parsed document, replaces the two logo `<use>` placeholders with
-   `<image>` elements carrying the chosen logo as a data URL;
-2. rewrites the team names and division, measuring the string in Bebas Neue and
-   shrinking it to fit its slot (see `centreText`);
-3. hands the whole strip to [canvg](https://github.com/canvg/canvg) to rasterise
-   the selected artboard onto a canvas of the appropriate dimensions;
-4. converts the canvas to a PNG blob and downloads it, or zips all four with
-   [JSZip](https://stuk.github.io/jszip/).
-
-Because the artwork is edited elsewhere (Affinity), the code deliberately does
-not hardcode text positions: `fullTransform`/`pointInRoot` walk the nested
-`transform` attributes so measured widths and centres stay correct even when the
-design file moves things around. Logo slots are found by element id
-(`team1Logo`, `team2Logo`, and the matching name groups).
+The homepage renders each card from the same artwork and drawing code as the
+editor. The app parses each template once and clones it for each render.
+The graphic's drawing function replaces text and logos, then
+[canvg](https://github.com/canvg/canvg) rasterises the selected artboard.
+[JSZip](https://stuk.github.io/jszip/) bundles the selected PNGs.
 
 External runtime dependencies, both from jsDelivr: `canvg@4.0.3`, `jszip@3.10.1`.
 The Bebas Neue webfont comes from Google Fonts. **No network, no renders** — the
@@ -81,10 +71,24 @@ is a hosting decision, deliberately allowlisted rather than open.
 ## Layout
 
 ```
-index.html            markup: sidebar, preview tabs, canvas, edit popover
-styles.css            all styling
-app.js                all behaviour (SVG manipulation, canvg render, export)
+index.html            homepage and workspace markup
+styles.css            layout and controls
+app.js                navigation, preview scheduling and export actions
+homepage.js           graphic selection and sample previews
+graphics.js           ordered list of available graphics
+matchup.js            matchup fields, hotspots and artwork
+spoiler.js            spoiler warning fields, hotspots and artwork
+results.js            results fields, hotspots and artwork
+thumbnail.js          thumbnail fields, hotspots and artwork
+fields.js             shared values, sidebar controls and render snapshots
+editor.js             hotspot buttons, inline editing and drop targets
+series.js             series selection, autocomplete, game selection and refresh
 api.js                Archives API requests, caching and series filtering
+logos.js              image loading, proxy fallback and placeholders
+social.js             shared social artwork labels
+svg.js                SVG transforms, text sizing and logo placement
+render.js             template loading and canvas rendering
+exports.js            filenames, PNG downloads and ZIP packaging
 template.svg          source artwork: three 1024x1024 artboards side by side
 thumbnail.svg         source artwork: 1920x1080 thumbnail
 favicon.ico           tab icon, 16/32/48/64, shared with our other tools
@@ -93,10 +97,9 @@ apple-touch-icon.png  180px iOS home-screen icon
 
 A clone can be served from its root as-is.
 
-`index.html` loads the other two with a `?v=` cache key (`styles.css?v=6`,
-`app.js?v=6`), and `app.js` imports `api.js?v=6`. **Bump these cache keys whenever
-you change the scripts or stylesheet**: Cloudflare
-holds these for four hours on our host, and a browser hard-refresh does not
+The stylesheet and module URLs use a `?v=7` cache key. **Bump the version
+in the HTML and module imports whenever you change the scripts or stylesheet.**
+Cloudflare holds these for four hours on our host, and a browser hard-refresh does not
 bypass the edge copy.
 
 ## Editing the artwork
@@ -106,10 +109,11 @@ embedded base64 images. Keep the artboard order and the 1024 px widths, and keep
 the group ids the script looks up; the positions themselves are free because
 everything is measured at render time.
 
-**One exception:** the clickable hotspots in `app.js` (`HOTSPOTS`) are fixed
-rectangles in artwork pixels. If a re-export moves the logos or the text blocks,
-the artwork follows but the hotspots do not, and clicks land on the wrong thing
-with no error. Re-measure them whenever the template's layout changes.
+Each graphic module defines its own fixed hotspot rectangles in artwork pixels.
+Re-measure them when a template re-export moves text or logos. To add a graphic,
+define its fields, artwork dimensions, hotspots and draw function in its own
+module and register it in `graphics.js`. The homepage, sidebar, tabs and exports
+use this registration.
 
 The thumbnail template has its own fixed hotspot rectangles and SVG layer IDs.
 Keep these IDs when re-exporting the thumbnail. When no logo is supplied, the
@@ -118,19 +122,17 @@ and thumbnail.
 
 ## Deployment
 
-The maintainer's Apache deployment must publish `index.html`, `styles.css`,
-`app.js`, `api.js`, `template.svg`, `thumbnail.svg`, `favicon.ico` and
-`apple-touch-icon.png`. Add `api.js` and `thumbnail.svg` to the deployment
-script's staging list (for example `deploy/push.ps1` in the hosting repository).
+Publish `index.html`, `styles.css`, **all root-level JavaScript modules listed
+above**, `template.svg`, `thumbnail.svg`, `favicon.ico` and `apple-touch-icon.png`.
+Update the hosting repository's staging list (for example `deploy/push.ps1`)
+to include every imported module at its original path.
 The existing `/logo-proxy/thearchiveslol.com/...` route must allow the Archives
 API GET requests as well as icons. Hosting configuration is maintained separately.
 
 ## Contributing
 
-Fork, branch, and open a pull request against `main`. Keep changes to the app —
-`index.html`, `styles.css`, `app.js`, `api.js`, both SVG templates and the icons — so the PR is
-reviewable and can be deployed as-is. Please check that a checkout still renders
-all four artboards and exports a ZIP before opening it.
+Fork, branch, and open a pull request against `main`. Check all four previews,
+a subset export and a single PNG using the [local test guide](docs/pr-2-production-parity-test-plan.md).
 
 ## Credits
 
