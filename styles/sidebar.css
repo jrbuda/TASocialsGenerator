@@ -1,0 +1,145 @@
+aside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: #191919;
+  border-right: 1px solid #353535;
+}
+
+#sidebarFields {
+  position: relative;
+  overflow: auto;
+  min-width: 0;
+  padding: 18px;
+  padding-top: 0;
+}
+
+#toggleSidebar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 9px 18px;
+  border: 0;
+  background: transparent;
+  color: #ccc;
+}
+
+#toggleSidebar span[aria-hidden] {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.collapsed #toggleSidebar {
+  justify-content: center;
+  gap: 0;
+}
+
+.collapsed #sidebarLabel {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.collapsed #toggleSidebar span[aria-hidden] {
+  transform: rotate(180deg);
+}
+
+details {
+  border-bottom: 1px solid #353535;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: bold;
+  padding: 16px 0;
+}
+
+summary::marker {
+  color: #c9a84c;
+}
+
+aside button {
+  width: 100%;
+}
+
+#swapTeams {
+  margin: 16px 0 4px;
+}
+
+.upload {
+  display: inline-block;
+  margin-top: 10px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.upload:has(+ input:focus-visible) {
+  outline: 2px solid #c9a84c;
+}
+
+output {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 5px 0;
+  font-size: 13px;
+  color: #e0bc57;
+}
+
+input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  padding: 0;
+  overflow: hidden;
+}
+
+input[type="number"] {
+  appearance: textfield;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+#apiStatus {
+  overflow-wrap: anywhere;
+}
+
+.checkbox input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: #c9a84c;
+  margin: 0;
+}
+
+@media (max-width: 950px) {
+  aside {
+    max-height: 40dvh;
+    border-right: 0;
+    border-bottom: 1px solid #353535;
+  }
+
+  #toggleSidebar span[aria-hidden] {
+    transform: rotate(90deg);
+  }
+
+  .collapsed #toggleSidebar {
+    gap: 8px;
+  }
+
+  .collapsed #sidebarLabel {
+    position: static;
+    clip-path: none;
+  }
+
+  .collapsed #toggleSidebar span[aria-hidden] {
+    transform: rotate(-90deg);
+  }
+}

@@ -1,6 +1,6 @@
-import matchup from "./matchup.js?v=7";
-import spoiler from "./spoiler.js?v=7";
-import results from "./results.js?v=7";
-import thumbnail from "./thumbnail.js?v=7";
+import matchup from "./matchup/index.js?v=9";
+import spoiler from "./spoiler/index.js?v=9";
+import results from "./results/index.js?v=9";
+import thumbnail from "./thumbnail/index.js?v=9";
 
 export const graphics = [matchup, spoiler, results, thumbnail];

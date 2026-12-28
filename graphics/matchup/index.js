@@ -1,5 +1,5 @@
-import { setTeamName, setDivision, setSplit, setStage } from "./shared/social.js?v=8";
-import { putLogo } from "../scripts/svg.js?v=8";
+import { setTeamName, setDivision, setSplit, setStage } from "../shared/social.js?v=9";
+import { putLogo } from "../../scripts/svg.js?v=9";
 
 export default {
   id: "matchup", title: "Matchup",

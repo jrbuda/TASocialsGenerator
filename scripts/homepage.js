@@ -1,6 +1,6 @@
-import { graphics } from "../graphics/index.js?v=8";
-import { renderGraphic } from "./render.js?v=8";
-import { snapshot } from "./fields.js?v=8";
+import { graphics } from "../graphics/index.js?v=9";
+import { renderGraphic } from "./render.js?v=9";
+import { snapshot } from "./fields.js?v=9";
 
 const form = document.getElementById("selection");
 const choices = document.getElementById("choices");
@@ -22,8 +22,8 @@ export function setupHomepage(start) {
     const card = document.createElement("label");
     card.className = "choice";
     card.innerHTML = `
-      <div class="artwork"></div>
-      <span class="choice-name"><input type="checkbox" value="${graphic.id}">${graphic.title}</span>`;
+      <span class="choice-name"><input type="checkbox" value="${graphic.id}">${graphic.title}</span>
+      <div class="artwork"></div>`;
     choices.append(card);
     renderGraphic(sample, graphic).then(canvas => {
       card.querySelector(".artwork").append(canvas);

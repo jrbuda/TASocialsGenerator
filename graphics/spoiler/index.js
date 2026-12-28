@@ -1,4 +1,4 @@
-import { setDivision, setSplit, setStage } from "./shared/social.js?v=8";
+import { setDivision, setSplit, setStage } from "../shared/social.js?v=9";
 
 export default {
   id: "spoiler", title: "Spoiler Warning",

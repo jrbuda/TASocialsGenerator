@@ -1,4 +1,4 @@
-import { getTeamLogo } from "./logos.js?v=8";
+import { getTeamLogo } from "./logos.js?v=9";
 
 export const labels = {
   division: "Division", splitText: "Split", stageText: "Stage",

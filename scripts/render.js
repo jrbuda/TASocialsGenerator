@@ -1,5 +1,5 @@
 import { Canvg } from "https://cdn.jsdelivr.net/npm/canvg@4.0.3/+esm";
-import { parseSvg, embeddedLogo, normaliseFont } from "./svg.js?v=8";
+import { parseSvg, embeddedLogo, normaliseFont } from "./svg.js?v=9";
 
 const templates = new Map();
 
@@ -45,7 +45,7 @@ async function renderSvg(svg, canvas) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const renderer = Canvg.fromString(ctx, svg);
   try {
-    await renderer.render();
+    await renderer.render({ ignoreDimensions: true });
   } finally {
     renderer.stop();
   }

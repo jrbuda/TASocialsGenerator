@@ -1,10 +1,10 @@
-import { graphics } from "../graphics/index.js?v=8";
-import { setupHomepage } from "./homepage.js?v=8";
-import { loadArtwork, renderGraphic } from "./render.js?v=8";
-import { buildSections, collectData, defaultLogos } from "./fields.js?v=8";
-import { bindSeries, autocompleteTeam, updateGames } from "./series.js?v=8";
-import { bindEditor, buildHotspots, closeEditor } from "./editor.js?v=8";
-import { exportPng, exportZip } from "./exports.js?v=8";
+import { graphics } from "../graphics/index.js?v=9";
+import { setupHomepage } from "./homepage.js?v=9";
+import { loadArtwork, renderGraphic } from "./render.js?v=9";
+import { buildSections, collectData, defaultLogos } from "./fields.js?v=9";
+import { bindSeries, autocompleteTeam, updateGames } from "./series.js?v=9";
+import { bindEditor, buildHotspots, closeEditor } from "./editor.js?v=9";
+import { exportPng, exportZip } from "./exports.js?v=9";
 
 const $ = id => document.getElementById(id);
 let selected = [];
@@ -65,8 +65,8 @@ function selectPreview(id, revealSettings = true) {
   $("logoWarning").textContent = "";
   const section = $("section-" + id);
   section.open = true;
-  if (revealSettings && !$("sidebar").hidden) {
-    $("sidebar").scrollTop = section.offsetTop - $("sidebar").offsetTop;
+  if (revealSettings && !$("sidebarFields").hidden) {
+    $("sidebarFields").scrollTop = section.offsetTop;
   }
   buildHotspots(active, schedulePreview, message => setStatus(message, true));
   schedulePreview(0);
@@ -91,7 +91,7 @@ function startWorkspace(selection) {
   $("exportAllBtn").hidden = selected.length < 2;
   $("exportAllBtn").textContent = `Export all ${selected.length} as ZIP`;
   if (firstVisit) bindSeries({ schedulePreview, selectPreview, closeEditor });
-  $("sidebar").scrollTop = 0;
+  $("sidebarFields").scrollTop = 0;
   selectPreview(selected.includes(active) ? active.id : selected[0].id, false);
   $("tabs").querySelector(".active").focus();
 }
@@ -123,11 +123,12 @@ async function download(zip) {
 function bindWorkspace() {
   bindEditor(schedulePreview);
   $("toggleSidebar").onclick = () => {
-    const hidden = !$("sidebar").hidden;
-    $("sidebar").hidden = hidden;
-    $("workspace").classList.toggle("full-width", hidden);
-    $("toggleSidebar").setAttribute("aria-expanded", String(!hidden));
-    $("toggleSidebar").textContent = hidden ? "Show sidebar" : "Hide sidebar";
+    const collapsed = !$("sidebarFields").hidden;
+    $("sidebarFields").hidden = collapsed;
+    $("workspace").classList.toggle("collapsed", collapsed);
+    $("toggleSidebar").setAttribute("aria-expanded", String(!collapsed));
+    $("sidebarLabel").textContent = collapsed ? "Show sidebar" : "Hide sidebar";
+    $("toggleSidebar").title = $("sidebarLabel").textContent;
   };
   $("changeGraphics").onclick = () => {
     ++previewRequest;

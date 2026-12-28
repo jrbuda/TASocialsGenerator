@@ -1,5 +1,5 @@
-import { setTeamName, setDivision, setSplit } from "./shared/social.js?v=8";
-import { centreText, putLogo } from "../scripts/svg.js?v=8";
+import { setTeamName, setDivision, setSplit } from "../shared/social.js?v=9";
+import { centreText, putLogo } from "../../scripts/svg.js?v=9";
 
 export default {
   id: "results", title: "Results",

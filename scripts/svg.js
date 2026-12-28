@@ -67,11 +67,15 @@ export function putLogo(svg, groupId, imageData) {
 }
 
 // Font measurements must use the same Bebas Neue face that canvg renders.
-export function textWidth(text, fontSize, family = FONT_FAMILY, weight = "400") {
-  const canvas = textWidth.canvas || (textWidth.canvas = document.createElement("canvas"));
+export function measureText(text, fontSize, family = FONT_FAMILY, weight = "400") {
+  const canvas = measureText.canvas || (measureText.canvas = document.createElement("canvas"));
   const ctx = canvas.getContext("2d");
   ctx.font = `${weight} ${fontSize}px ${family}`;
-  return ctx.measureText(text).width;
+  return ctx.measureText(text);
+}
+
+export function textWidth(text, fontSize, family, weight) {
+  return measureText(text, fontSize, family, weight).width;
 }
 
 export function splitTeamName(value) {

@@ -1,4 +1,4 @@
-import { getSvgGroup, globalLogoCentre, putLogo, splitTeamName, textWidth, transformToRoot } from "../scripts/svg.js?v=8";
+import { getSvgGroup, globalLogoCentre, putLogo, splitTeamName, textWidth, transformToRoot } from "../../scripts/svg.js?v=9";
 
 export default {
   id: "thumbnail", title: "Thumbnail",

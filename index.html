@@ -13,7 +13,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-    <link rel="stylesheet" href="./styles/base.css?v=8">
+    <link rel="stylesheet" href="./styles/base.css?v=9">
+    <link rel="stylesheet" href="./styles/homepage.css?v=9">
+    <link rel="stylesheet" href="./styles/workspace.css?v=9">
+    <link rel="stylesheet" href="./styles/sidebar.css?v=9">
+    <link rel="stylesheet" href="./styles/editor.css?v=9">
 </head>
 <body>
     <main id="home" class="home">
@@ -32,7 +36,6 @@
     <div class="app" id="workspace" hidden>
         <header class="workspace-header">
             <button id="changeGraphics">Change graphics</button>
-            <button id="toggleSidebar" aria-controls="sidebar" aria-expanded="true">Hide sidebar</button>
             <div id="tabs" class="preview-tabs" role="group" aria-label="Choose a preview"></div>
             <div class="exports">
                 <button id="exportPng">Export PNG</button>
@@ -40,45 +43,50 @@
             </div>
         </header>
         <aside id="sidebar" aria-label="Graphic settings">
-            <details id="seriesPanel" open>
-                <summary>Find an Archives series</summary>
-                <p id="apiStatus" role="status" aria-live="polite">Loading series…</p>
-                <div class="fields-two">
-                    <div class="field">
-                        <label for="yearSelect">Year</label>
-                        <select id="yearSelect" disabled><option value="">Latest</option></select>
+            <button id="toggleSidebar" aria-controls="sidebarFields" aria-expanded="true">
+                <span aria-hidden="true">‹</span> <span id="sidebarLabel">Hide sidebar</span>
+            </button>
+            <div id="sidebarFields">
+                <details id="seriesPanel" open>
+                    <summary>Find an Archives series</summary>
+                    <p id="apiStatus" role="status" aria-live="polite">Loading series…</p>
+                    <div class="fields-two">
+                        <div class="field">
+                            <label for="yearSelect">Year</label>
+                            <select id="yearSelect" disabled><option value="">Latest</option></select>
+                        </div>
+                        <div class="field">
+                            <label for="splitSelect">Split</label>
+                            <select id="splitSelect" disabled><option value="">Latest</option></select>
+                        </div>
                     </div>
                     <div class="field">
-                        <label for="splitSelect">Split</label>
-                        <select id="splitSelect" disabled><option value="">Latest</option></select>
+                        <label for="seriesSearch">Search teams or series</label>
+                        <input id="seriesSearch" type="search" placeholder="Search series" autocomplete="off">
                     </div>
-                </div>
-                <div class="field">
-                    <label for="seriesSearch">Search teams or series</label>
-                    <input id="seriesSearch" type="search" placeholder="Search series" autocomplete="off">
-                </div>
-                <div class="field">
-                    <label for="divisionFilter">Division filter</label>
-                    <select id="divisionFilter"><option value="">All divisions</option></select>
-                </div>
-                <label class="checkbox"><input id="streamedFilter" type="checkbox"> Streamed matches only</label>
-                <div class="field">
-                    <label for="completedSeries">Recently completed series</label>
-                    <select id="completedSeries"><option value="">Choose completed series</option></select>
-                </div>
-                <div class="field">
-                    <label for="upcomingSeries">Upcoming series</label>
-                    <select id="upcomingSeries"><option value="">Choose upcoming series</option></select>
-                </div>
-                <div class="fields-two">
-                    <button id="reloadSeries" type="button">Reload lists</button>
-                    <button id="refreshResults" type="button" disabled>Refresh results</button>
-                </div>
-                <p id="selectedSeriesLabel">No series selected</p>
-                <datalist id="teamNames"></datalist>
-            </details>
-            <button id="swapTeams">Swap teams</button>
-            <div id="sections"></div>
+                    <div class="field">
+                        <label for="divisionFilter">Division filter</label>
+                        <select id="divisionFilter"><option value="">All divisions</option></select>
+                    </div>
+                    <label class="checkbox"><input id="streamedFilter" type="checkbox"> Streamed matches only</label>
+                    <div class="field">
+                        <label for="completedSeries">Recently completed series</label>
+                        <select id="completedSeries"><option value="">Choose completed series</option></select>
+                    </div>
+                    <div class="field">
+                        <label for="upcomingSeries">Upcoming series</label>
+                        <select id="upcomingSeries"><option value="">Choose upcoming series</option></select>
+                    </div>
+                    <div class="fields-two">
+                        <button id="reloadSeries" type="button">Reload lists</button>
+                        <button id="refreshResults" type="button" disabled>Refresh results</button>
+                    </div>
+                    <p id="selectedSeriesLabel">No series selected</p>
+                    <datalist id="teamNames"></datalist>
+                </details>
+                <button id="swapTeams">Swap teams</button>
+                <div id="sections"></div>
+            </div>
         </aside>
         <main class="editor">
             <div class="toolbar">
@@ -99,10 +107,10 @@
                     </form>
                 </div>
             </div>
-            <p class="preview-help">Click any editable text in the graphic to change it. Click a logo to upload, or drag and drop an image or image URL onto it. Names over 18 characters wrap onto two lines. Shared fields update across your selected graphics.</p>
+            <p class="preview-help">Click any editable text in the graphic to change it. Click a logo to upload, or drag and drop an image or image URL onto it. Shared fields update across your selected graphics.</p>
         </main>
     </div>
 
-    <script type="module" src="./scripts/app.js?v=8"></script>
+    <script type="module" src="./scripts/app.js?v=9"></script>
 </body>
 </html>

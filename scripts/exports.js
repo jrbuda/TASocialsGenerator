@@ -1,4 +1,4 @@
-import { canvasBlob, renderGraphic } from "./render.js?v=8";
+import { canvasBlob, renderGraphic } from "./render.js?v=9";
 
 function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
