@@ -65,9 +65,9 @@ margin around it and that the thumbnail keeps its 16:9 proportions.
 | Filters | Search, filter by division, toggle "Streamed matches only" | Completed and upcoming lists both narrow correctly |
 | Refresh | Change a team order with "Swap teams", then click "Refresh results" | Scores update; team order/edit state is preserved |
 | Games | Select an individual game | Thumbnail opens; headline becomes the game headline; export filename gets `_game-N` |
-| Playoffs | Select a bracket match in "Fill matchup" and choose a series. Edit a seed and upload a champion logo. | The chosen pair fills in. Other matches keep their teams. The champion logo appears in both brackets. |
+| Playoffs | Select a bracket match in "Fill matchup" and choose a series. Edit a seed and upload a champion logo. Type a team that is not in the list. | The chosen pair fills in. Other matches keep their teams. The champion logo appears in both brackets. Unfilled slots and unknown teams show a placeholder logo, never another team's. |
 | Uploads | Upload/drop a logo and edit a text hotspot | Changes apply to preview and exports |
-| Exports | Export PNG and SVG for each preview and "Export all 7 as ZIP" | 1024×1024 for six social graphics, 1920×1080 for the thumbnail. The ZIP contains seven PNGs. Each SVG opens independently with the edited text and embedded logos. A subset ZIP contains only the chosen graphics. |
+| Exports | Export PNG for each preview and "Export all 7 as ZIP" | 1024×1024 for six social graphics, 1920×1080 for the thumbnail. The ZIP contains seven PNGs. A subset ZIP contains only the chosen graphics. |
 
 If filters or selections drop the current series from the list, check that the selected
 series label and "Refresh results" still agree.

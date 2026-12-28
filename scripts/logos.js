@@ -83,6 +83,22 @@ async function logoFromUrl(url) {
   }
 }
 
+export function placeholderLogo() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 300;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#303030";
+  context.beginPath();
+  context.arc(150, 150, 130, 0, 2 * Math.PI);
+  context.fill();
+  context.fillStyle = "#ddd";
+  context.font = "bold 100px Arial";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("?", 150, 150);
+  return canvas.toDataURL("image/png");
+}
+
 export async function getTeamLogo(label, team, warnings) {
   const { file, url, fallback } = team;
   if (file) return readFile(file);
@@ -93,19 +109,7 @@ export async function getTeamLogo(label, team, warnings) {
       const original = new URL(url, location.href);
       if (original.origin !== "https://thearchiveslol.com" || !original.pathname.startsWith("/icons/")) throw error;
       warnings.push(`${label} unavailable. Using a placeholder; upload a replacement.`);
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 300;
-      const context = canvas.getContext("2d");
-      context.fillStyle = "#303030";
-      context.beginPath();
-      context.arc(150, 150, 130, 0, 2 * Math.PI);
-      context.fill();
-      context.fillStyle = "#ddd";
-      context.font = "bold 100px Arial";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText("?", 150, 150);
-      return canvas.toDataURL("image/png");
+      return placeholderLogo();
     }
   }
   return fallback;

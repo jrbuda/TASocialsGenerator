@@ -7,12 +7,13 @@ each selected graphic. Edits to shared fields update all their copies.
 Matchup, spoiler warning, results and the YouTube thumbnail use the single
 series. Quarterfinals, semifinals and finals have separate team slots.
 Use **Fill matchup** to choose a playoff match before selecting its series.
+Unfilled slots show "TBD" and a placeholder logo.
 The quarterfinal and semifinal seed fields are editable. You can add logos
 to the finalist and champion boxes, with a shared champion logo across both
 brackets. The finals template includes the grand final and consolation match.
 
-**Change graphics** preserves your edits. **Export PNG** and **Export SVG**
-download the active graphic. The ZIP contains one PNG per selected graphic.
+**Change graphics** preserves your edits. **Export PNG**
+downloads the active graphic. The ZIP contains one PNG per selected graphic.
 The six social graphics are 1024 × 1024 and the thumbnail is 1920 × 1080.
 
 The browser uses the existing same-origin proxy for Archives requests.
@@ -141,7 +142,7 @@ API GET requests as well as icons. Hosting configuration is maintained separatel
 ## Contributing
 
 Fork, branch, and open a pull request against `main`. Check all seven previews,
-a subset ZIP and individual PNG and SVG exports using the [local test guide](docs/pr-2-production-parity-test-plan.md).
+a subset ZIP and individual PNG exports using the [local test guide](docs/pr-2-production-parity-test-plan.md).
 
 ## Credits
 

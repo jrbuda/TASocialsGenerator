@@ -4,7 +4,7 @@ import { loadArtwork, renderGraphic } from "./render.js?v=12";
 import { buildSections, collectData, defaultLogos } from "./fields.js?v=12";
 import { bindSeries, autocompleteTeam, updateGames, configureSeriesTargets } from "./series.js?v=12";
 import { bindEditor, buildHotspots, closeEditor } from "./editor.js?v=12";
-import { exportPng, exportSvg, exportZip } from "./exports.js?v=12";
+import { exportPng, exportZip } from "./exports.js?v=12";
 
 const $ = id => document.getElementById(id);
 let selected = [];
@@ -101,14 +101,13 @@ async function download(format) {
   clearTimeout(previewTimer);
   closeEditor();
   const controls = [$("sidebar"), $("tabs"), $("previewHotspots"), $("changeGraphics"),
-    $("exportPng"), $("exportSvg"), $("exportAllBtn"), $("previewBtn")];
+    $("exportPng"), $("exportAllBtn"), $("previewBtn")];
   controls.forEach(control => { control.inert = true; });
   try {
     setStatus("Preparing export…");
     const data = await collectData(format === "ZIP" ? selected : [active]);
     $("logoWarning").textContent = data.warnings.join(" ");
     if (format === "ZIP") await exportZip(data, selected, setStatus);
-    else if (format === "SVG") exportSvg(data, active);
     else await exportPng(data, active);
     setStatus(format + " exported.");
   } catch (error) {
@@ -139,7 +138,6 @@ function bindWorkspace() {
   };
   $("previewBtn").onclick = refreshPreview;
   $("exportPng").onclick = () => download("PNG");
-  $("exportSvg").onclick = () => download("SVG");
   $("exportAllBtn").onclick = () => download("ZIP");
 }
 

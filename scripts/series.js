@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 let apiSeries = [];
 let apiTeams = [];
 let selectedSeries = null;
+let singleSeries = null; // The series behind team 1 and 2, never a bracket pick.
 let swapped = false;
 let listRequest = 0;
 let resultRequest = 0;
@@ -102,7 +103,7 @@ export function updateGames(value = selectedGame) {
   const select = $("gameSelect");
   if (!select) return;
   select.onchange = updateGameHeadline;
-  const games = [...(selectedSeries?.games || [])].sort((a, b) => Date.parse(a.gameDate) - Date.parse(b.gameDate));
+  const games = [...(singleSeries?.games || [])].sort((a, b) => Date.parse(a.gameDate) - Date.parse(b.gameDate));
   const options = games.map((game, index) => [`Game ${index + 1} · ${game.matchId}`, game.matchId]);
   setOptions($("gameSelect"), "Entire series / manual", options, value);
   $("gameSelect").disabled = options.length === 0;
@@ -121,12 +122,12 @@ function updateGameHeadline() {
   }
 }
 
-function setSeriesScores(series, setFormat = false) {
+function setSeriesScores(series) {
   setField("team1Score", String((swapped ? series.t2Wins : series.t1Wins) ?? 0));
   setField("team2Score", String((swapped ? series.t1Wins : series.t2Wins) ?? 0));
   // The API gives no format; an unfinished series keeps what is in the field.
   const wins = Math.max(series.t1Wins ?? 0, series.t2Wins ?? 0);
-  if (setFormat && series.winner && wins) setField("seriesType", `BEST OF ${wins * 2 - 1}`);
+  if (series.winner && wins) setField("seriesType", `BEST OF ${wins * 2 - 1}`);
 }
 
 export function configureSeriesTargets(selected) {
@@ -157,6 +158,7 @@ function chooseSeries(select, other) {
   $("refreshResults").disabled = !series || Boolean(bracket);
   other.value = "";
   if (!bracket) {
+    singleSeries = selectedSeries;
     updateGames("");
     updateGameHeadline();
   }
@@ -171,7 +173,7 @@ function chooseSeries(select, other) {
     swapped = false;
     setTeamFromApi("team1", series.team1);
     setTeamFromApi("team2", series.team2);
-    setSeriesScores(series, true);
+    setSeriesScores(series);
   }
   setField("division", String(series.division));
   setField("splitText", String(series.split));
@@ -191,7 +193,7 @@ async function refreshResults() {
     if (request !== resultRequest) return;
     const match = matches.find(item => item.id === series.id);
     if (!match) throw new Error("Selected series is missing from the latest response.");
-    selectedSeries = { ...series, ...match };
+    selectedSeries = singleSeries = { ...series, ...match };
     apiSeries = apiSeries.map(item => seriesKey(item) === seriesKey(series) ? selectedSeries : item);
     setSeriesScores(selectedSeries);
     updateGames();

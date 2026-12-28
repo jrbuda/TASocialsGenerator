@@ -22,7 +22,7 @@ export async function loadArtwork(graphics) {
   return [embeddedLogo(original, "AEON_Forge.png1"), embeddedLogo(original, "AEON_Aether.png")];
 }
 
-export function makeSvg(data, graphic) {
+function makeSvg(data, graphic) {
   const svg = templates.get(graphic.template).cloneNode(true);
   graphic.draw(svg, data, graphic);
   // Drop embedded defaults that were replaced by a custom logo.

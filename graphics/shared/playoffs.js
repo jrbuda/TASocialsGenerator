@@ -1,4 +1,5 @@
 import { getSvgGroup, putLogo, splitTeamName, transformToRoot, textWidth } from "../../scripts/svg.js?v=12";
+import { placeholderLogo } from "../../scripts/logos.js?v=12";
 import { setSplit, setDivision } from "./social.js?v=12";
 
 // Each playoff match has two independent teams. Only the split and division
@@ -16,7 +17,7 @@ export function playoff({ id, title, template, matches, panelY, draw, advancemen
       const key = `${id}${index * 2 + side + 1}`;
       const label = `${match.title} · Team ${side + 1}`;
       fields.push(key + "Name", key + "Logo");
-      defaults[key + "Name"] = slot.name;
+      defaults[key + "Name"] = "TBD";
       labels[key + "Name"] = label + " name";
       labels[key + "Logo"] = label + " logo";
       hotspots.push(
@@ -48,7 +49,8 @@ export function playoff({ id, title, template, matches, panelY, draw, advancemen
       setDivision(svg, graphic, data.division);
       for (const match of pairs) {
         for (const team of match.teams) {
-          putLogo(svg, team.logo, data[team.key].logo);
+          // The artwork contains real teams. Never leave one in an unfilled slot.
+          putLogo(svg, team.logo, data[team.key].logo || placeholderLogo());
         }
       }
       draw(svg, data, pairs);

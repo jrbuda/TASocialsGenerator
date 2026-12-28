@@ -1,4 +1,4 @@
-import { canvasBlob, makeSvg, renderGraphic } from "./render.js?v=12";
+import { canvasBlob, renderGraphic } from "./render.js?v=12";
 
 function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -21,9 +21,9 @@ function filenamePrefix(data, includeTeams = true) {
   return context.join("_");
 }
 
-function graphicFilename(data, artboard, extension = "png") {
+function graphicFilename(data, artboard) {
   const suffix = artboard.filenameSuffix?.(data) || "";
-  return `${filenamePrefix(data, !artboard.matches)}${suffix}_${artboard.filename}.${extension}`;
+  return `${filenamePrefix(data, !artboard.matches)}${suffix}_${artboard.filename}.png`;
 }
 
 async function graphicPng(data, graphic) {
@@ -32,11 +32,6 @@ async function graphicPng(data, graphic) {
 
 export async function exportPng(data, graphic) {
   saveBlob(await graphicPng(data, graphic), graphicFilename(data, graphic));
-}
-
-export function exportSvg(data, graphic) {
-  const svg = makeSvg(data, graphic);
-  saveBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), graphicFilename(data, graphic, "svg"));
 }
 
 export async function exportZip(data, selected, reportProgress) {
